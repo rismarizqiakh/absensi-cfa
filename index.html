@@ -1,1 +1,361 @@
-https://github.com/rismarizqiakh/absensi-cfa/edit/main/index.html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ABSENSI KEHADIRAN CFA</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS (XLSX) CDN untuk ekspor Excel asli (.xlsx) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome untuk Ikon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        // Terhubung langsung ke server VPS EasyPanel (otomatis untuk semua pengguna & perangkat)
+        const API_BASE_URL = '/api';
+
+        // Kunci penyimpanan LocalStorage (hanya sebagai cache cadangan)
+        const STORAGE_KEY = 'cfa_attendance_records_v2';
+        const PERSONAL_STORAGE_KEY = 'cfa_personal_attendance_v2';
+        const OFFICIAL_SESSION_KEY = 'cfa_official_verified_session_v2';
+
+        // Daftar Official bawaan (sinkron otomatis dengan database VPS)
+        const DEFAULT_OFFICIALS = [
+            { name: 'Admin / Head Coach CFA', phone: '081234567890' },
+            { name: 'Admin CFA', phone: '085624743291' }
+        ];
+
+        let attendanceRecords = [];
+        let personalRecords = [];
+        let registeredOfficials = [...DEFAULT_OFFICIALS];
+        let verifiedOfficial = null;
+        let currentRole = 'anggota'; // 'anggota' | 'official'
+        let currentStatusFilter = 'ALL'; // 'ALL' | 'Hadir' | 'Sakit' | 'Izin'
+        let isServerConnected = false;
+
+        // Inisialisasi saat halaman dimuat
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                const footerYearEl = document.getElementById('footerYear');
+                if (footerYearEl) footerYearEl.textContent = new Date().getFullYear();
+
+                updateClock();
+                setInterval(updateClock, 1000);
+
+                loadFromLocalCache();
+                renderOfficialListInModal();
+                restoreOfficialSession();
+                renderPersonalHistory();
+                renderTable();
+
+                // Langsung tarik seluruh data terbaru dari server VPS
+                await syncFromVPS(false);
+                // Auto-refresh setiap 15 detik agar rekap selalu live
+                setInterval(() => syncFromVPS(false), 15000);
+            } catch (initErr) {
+                console.error('Kesalahan inisialisasi aplikasi:', initErr);
+            }
+        });
+
+        // ==========================================
+        // SINKRONISASI SERVER VPS REAL-TIME
+        // ==========================================
+        async function syncFromVPS(showNotif = true) {
+            try {
+                const res = await fetch(`${API_BASE_URL}/data?_t=${Date.now()}`, { cache: 'no-store' });
+                if (!res.ok) throw new Error('Server VPS belum merespons');
+                const data = await res.json();
+
+                if (Array.isArray(data.records)) {
+                    attendanceRecords = data.records;
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(attendanceRecords));
+                }
+                if (Array.isArray(data.officials) && data.officials.length > 0) {
+                    registeredOfficials = data.officials;
+                    renderOfficialListInModal();
+                }
+
+                isServerConnected = true;
+                updateSyncBadge(true);
+                renderTable();
+
+                if (showNotif) {
+                    showToast(`Rekap berhasil diperbarui (${attendanceRecords.length} data)!`, 'success');
+                }
+            } catch (err) {
+                isServerConnected = false;
+                updateSyncBadge(false);
+                if (showNotif) {
+                    showToast('Gagal terhubung ke server VPS, menampilkan cache lokal.', 'info');
+                }
+            }
+        }
+
+        function updateSyncBadge(connected) {
+            const badge = document.getElementById('syncStatusBadge');
+            if (!badge) return;
+            if (connected) {
+                badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-100 border border-emerald-400/40 backdrop-blur-md';
+                badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><span>Terhubung ke Server VPS (Live)</span>';
+            } else {
+                badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-100 border border-amber-400/40 backdrop-blur-md';
+                badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>Menghubungkan ke Server...</span>';
+            }
+        }
+
+        function loadFromLocalCache() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) attendanceRecords = JSON.parse(raw) || [];
+                const rawPersonal = localStorage.getItem(PERSONAL_STORAGE_KEY);
+                if (rawPersonal) personalRecords = JSON.parse(rawPersonal) || [];
+            } catch (e) {
+                attendanceRecords = [];
+                personalRecords = [];
+            }
+        }
+
+        // ==========================================
+        // MANAJEMEN ROLE (ANGGOTA VS OFFICIAL)
+        // ==========================================
+        function switchRole(role) {
+            currentRole = role;
+            const tabAnggota = document.getElementById('roleTabAnggota');
+            const tabOfficial = document.getElementById('roleTabOfficial');
+
+            const anggotaFormContainer = document.getElementById('anggotaFormContainer');
+            const officialAuthContainer = document.getElementById('officialAuthContainer');
+
+            const anggotaPersonalPanel = document.getElementById('anggotaPersonalPanel');
+            const officialDashboardPanel = document.getElementById('officialDashboardPanel');
+
+            if (role === 'anggota') {
+                tabAnggota.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md';
+                tabOfficial.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all text-slate-600 hover:text-slate-900';
+
+                anggotaFormContainer.classList.remove('hidden');
+                officialAuthContainer.classList.add('hidden');
+
+                anggotaPersonalPanel.classList.remove('hidden');
+                officialDashboardPanel.classList.add('hidden');
+                renderPersonalHistory();
+            } else {
+                tabOfficial.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all bg-gradient-to-r from-amber-500 to-emerald-600 text-white shadow-md';
+                tabAnggota.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all text-slate-600 hover:text-slate-900';
+
+                anggotaFormContainer.classList.add('hidden');
+                officialAuthContainer.classList.remove('hidden');
+
+                updateOfficialViewState();
+            }
+        }
+
+        function normalizePhone(phoneStr) {
+            let digits = String(phoneStr || '').replace(/\D/g, '');
+            if (digits.startsWith('62')) {
+                digits = '0' + digits.slice(2);
+            }
+            return digits;
+        }
+
+        function renderOfficialListInModal() {
+            const container = document.getElementById('officialListContainer');
+            const badge = document.getElementById('officialCountBadge');
+            if (!container || !badge) return;
+
+            badge.textContent = `${registeredOfficials.length} Official`;
+            container.innerHTML = '';
+
+            registeredOfficials.forEach((off, idx) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between px-3 py-2 bg-white border border-amber-200/80 rounded-xl text-xs';
+                row.innerHTML = `
+                    <div class="min-w-0 pr-2">
+                        <span class="font-bold text-slate-800 block truncate">${escapeHTML(off.name)}</span>
+                        <span class="text-amber-800 font-mono text-[11px]">${escapeHTML(off.phone)}</span>
+                    </div>
+                    ${registeredOfficials.length > 1 ? `
+                        <button type="button" onclick="removeOfficialNumber('${escapeHTML(off.phone)}')" title="Hapus Official"
+                            class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    ` : '<span class="text-[10px] text-slate-400 italic">Utama</span>'}
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        async function addOfficialNumber() {
+            const nameInput = document.getElementById('newOfficialName');
+            const phoneInput = document.getElementById('newOfficialPhone');
+            const nameVal = nameInput.value.trim() || 'Official CFA';
+            const normPhone = normalizePhone(phoneInput.value);
+
+            if (!normPhone || normPhone.length < 9) {
+                showToast('Masukkan Nomor HP Official yang valid (minimal 9 digit)!', 'error');
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API_BASE_URL}/officials`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: nameVal, phone: normPhone })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showToast(data.error || 'Gagal menambah Official', 'error');
+                    return;
+                }
+                registeredOfficials = data.officials;
+                renderOfficialListInModal();
+                nameInput.value = '';
+                phoneInput.value = '';
+                showToast(`Official (${normPhone}) berhasil disimpan ke Server VPS!`, 'success');
+            } catch (e) {
+                showToast('Gagal terhubung ke server VPS.', 'error');
+            }
+        }
+
+        async function removeOfficialNumber(phone) {
+            try {
+                const res = await fetch(`${API_BASE_URL}/officials/${encodeURIComponent(phone)}`, {
+                    method: 'DELETE'
+                });
+                const data = await res.json();
+                if (res.ok && data.officials) {
+                    registeredOfficials = data.officials;
+                    renderOfficialListInModal();
+                    showToast('Official dihapus dari Server VPS.', 'info');
+                }
+            } catch (e) {
+                showToast('Gagal menghapus Official.', 'error');
+            }
+        }
+
+        document.getElementById('officialPhoneInput').addEventListener('input', function () {
+            this.value = this.value.replace(/[^0-9+]/g, '');
+            document.getElementById('officialVerifyError').classList.add('hidden');
+        });
+
+        document.getElementById('newOfficialPhone').addEventListener('input', function () {
+            this.value = this.value.replace(/[^0-9+]/g, '');
+        });
+
+        // Submit Verifikasi Nomor HP Official
+        document.getElementById('officialVerifyForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const inputEl = document.getElementById('officialPhoneInput');
+            const errorEl = document.getElementById('officialVerifyError');
+            const normInput = normalizePhone(inputEl.value);
+
+            if (!normInput || normInput.length < 9) {
+                errorEl.innerHTML = '<i class="fa-solid fa-circle-xmark mr-1"></i> Masukkan Nomor HP Official dengan benar!';
+                errorEl.classList.remove('hidden');
+                return;
+            }
+
+            // Pastikan daftar official terbaru ditarik dari VPS sebelum verifikasi
+            await syncFromVPS(false);
+
+            const matched = registeredOfficials.find(o => normalizePhone(o.phone) === normInput);
+            if (!matched) {
+                errorEl.innerHTML = `<i class="fa-solid fa-circle-xmark mr-1"></i> Nomor HP <strong>${escapeHTML(inputEl.value)}</strong> tidak terdaftar sebagai Official CFA!`;
+                errorEl.classList.remove('hidden');
+                showToast('Akses ditolak: Nomor HP bukan Official terdaftar.', 'error');
+                return;
+            }
+
+            errorEl.classList.add('hidden');
+            verifiedOfficial = matched;
+            sessionStorage.setItem(OFFICIAL_SESSION_KEY, JSON.stringify(matched));
+            inputEl.value = '';
+
+            updateOfficialViewState();
+            renderTable();
+            showToast(`Selamat datang, ${matched.name}! Semua rekap anggota terbuka.`, 'success');
+        });
+
+        function restoreOfficialSession() {
+            try {
+                const raw = sessionStorage.getItem(OFFICIAL_SESSION_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    const stillValid = registeredOfficials.find(o => normalizePhone(o.phone) === normalizePhone(parsed.phone));
+                    if (stillValid) {
+                        verifiedOfficial = stillValid;
+                    }
+                }
+            } catch (e) {
+                verifiedOfficial = null;
+            }
+        }
+
+        function updateOfficialViewState() {
+            const verifyForm = document.getElementById('officialVerifyForm');
+            const activeCard = document.getElementById('officialActiveCard');
+            const anggotaPersonalPanel = document.getElementById('anggotaPersonalPanel');
+            const officialDashboardPanel = document.getElementById('officialDashboardPanel');
+
+            if (verifiedOfficial) {
+                verifyForm.classList.add('hidden');
+                activeCard.classList.remove('hidden');
+                document.getElementById('verifiedOfficialName').textContent = verifiedOfficial.name;
+                document.getElementById('verifiedOfficialPhone').textContent = verifiedOfficial.phone;
+
+                anggotaPersonalPanel.classList.add('hidden');
+                officialDashboardPanel.classList.remove('hidden');
+                renderTable();
+            } else {
+                verifyForm.classList.remove('hidden');
+                activeCard.classList.add('hidden');
+
+                anggotaPersonalPanel.classList.remove('hidden');
+                officialDashboardPanel.classList.add('hidden');
+            }
+        }
+
+        function logoutOfficial() {
+            verifiedOfficial = null;
+            sessionStorage.removeItem(OFFICIAL_SESSION_KEY);
+            updateOfficialViewState();
+            showToast('Sesi Official dikunci.', 'info');
+        }
+
+        function setStatusFilter(status) {
+            currentStatusFilter = status;
+            const pills = {
+                ALL: {
+                    el: document.getElementById('filterPillALL'),
+                    active: 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white shadow-sm transition',
+                    inactive: 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200 transition'
+                },
+                Hadir: {
+                    el: document.getElementById('filterPillHadir'),
+                    active: 'px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm transition',
+                    inactive: 'px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition'
+                },
+                Sakit: {
+                    el: document.getElementById('filterPillSakit'),
+                    active: 'px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500 text-white shadow-sm transition',
+                    inactive: 'px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition'
+                },
+                Izin: {
+                    el: document.getElementById('filterPillIzin'),
+                    active: 'px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white shadow-sm transition',
+                    inactive: 'px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition'
+                }
+            };
+
+            Object.keys(pills).forEach(key => {
+                if (pills[key].el) {
+                    pills[key].el.className = (key === status) ? pills[key].active : pills[key].inactive;
+                }
+            });
+
+            renderTable();
+        }
+// ... existing code ... -->
