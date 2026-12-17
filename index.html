@@ -524,7 +524,10 @@
                 const res = await fetch('/api/data', { cache: 'no-store' });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 const data = await res.json();
-                attendanceRecords = Array.isArray(data.attendance) ? data.attendance : [];
+                // Kompatibel dengan server.js (records) maupun versi baru (attendance)
+                attendanceRecords = Array.isArray(data.records)
+                    ? data.records
+                    : (Array.isArray(data.attendance) ? data.attendance : []);
                 registeredOfficials = mergeOfficials(data.officials);
                 activityLogs = Array.isArray(data.logs) ? data.logs : [];
                 if (badge) {
@@ -558,6 +561,7 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
+                        records: attendanceRecords,
                         attendance: attendanceRecords,
                         officials: registeredOfficials,
                         logs: activityLogs
@@ -620,6 +624,14 @@
             };
 
             attendanceRecords.unshift(record);
+            // Kirim langsung ke endpoint /api/attendance agar tersimpan di cfa_db.json
+            try {
+                await fetch('/api/attendance', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(record)
+                });
+            } catch (_) {}
             await syncToServer();
             renderTable();
             this.reset();
@@ -813,7 +825,7 @@
                             <span class="text-emerald-700 font-semibold">${r.usia}</span>
                         </td>
                         <td class="py-3 px-3">
-                            <select onchange="updateAttendanceStatus(${r.id}, this.value)"
+                            <select onchange="updateAttendanceStatus('${r.id}', this.value)"
                                 class="px-2.5 py-1 rounded-xl border text-xs font-bold outline-none cursor-pointer ${badgeClass}">
                                 <option value="Hadir" ${r.status === 'Hadir' ? 'selected' : ''}>Hadir</option>
                                 <option value="Sakit" ${r.status === 'Sakit' ? 'selected' : ''}>Sakit</option>
@@ -822,7 +834,7 @@
                             ${editedBadge}
                         </td>
                         <td class="py-3 px-3 text-center">
-                            <button type="button" onclick="confirmDeleteRecord(${r.id}, '${String(r.nama).replace(/'/g, "\\'")}')"
+                            <button type="button" onclick="confirmDeleteRecord('${r.id}', '${String(r.nama).replace(/'/g, "\\'")}')"
                                 class="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition" title="Hapus Data">
                                 <i class="fa-solid fa-trash-can"></i>
                             </button>
@@ -833,7 +845,7 @@
         }
 
         async function updateAttendanceStatus(id, newStatus) {
-            const rec = attendanceRecords.find(r => r.id === id);
+            const rec = attendanceRecords.find(r => String(r.id) === String(id));
             if (!rec) return;
             const oldStatus = rec.status;
             rec.status = newStatus;
@@ -848,7 +860,7 @@
 
         function confirmDeleteRecord(id, nama) {
             openConfirmModal('Hapus Data Absensi', `Yakin ingin menghapus data absensi atas nama "${nama}"?`, async () => {
-                attendanceRecords = attendanceRecords.filter(r => r.id !== id);
+                attendanceRecords = attendanceRecords.filter(r => String(r.id) !== String(id));
                 addActivityLog('HAPUS DATA', `Menghapus absensi: ${nama}`);
                 await syncToServer();
                 renderTable();
