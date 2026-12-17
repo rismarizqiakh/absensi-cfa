@@ -15,49 +15,49 @@
     <style>
         body {
             font-family: 'Inter', sans-serif;
-            background-color: #06281e;
+            background-color: #0b4a33;
             background-image:
-                radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.28), transparent 45%),
-                radial-gradient(circle at 80% 10%, rgba(245, 158, 11, 0.18), transparent 40%),
-                linear-gradient(135deg, #041d16 0%, #073225 50%, #031510 100%);
+                radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.25), transparent 50%),
+                radial-gradient(circle at 80% 10%, rgba(251, 191, 36, 0.14), transparent 45%),
+                linear-gradient(135deg, #063324 0%, #0d543a 50%, #072f21 100%);
             background-attachment: fixed;
             min-height: 100vh;
         }
         .pitch-lines {
             background-image:
-                linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px),
-                linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px);
-            background-size: 48px 48px;
+                linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px);
+            background-size: 56px 56px;
         }
     </style>
 </head>
-<body class="bg-[#041d16] text-slate-800 antialiased pitch-lines">
+<body class="bg-[#0b4a33] text-slate-800 antialiased pitch-lines">
 
     <!-- Toast Notification -->
-    <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
-
-    <!-- Header -->
-    <header class="pt-6 pb-4 px-4">
+        }
+    </style>
+</head>
+<body class="bg-green-600 text-slate-800 antialiased pitch-lines">
         <div class="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div class="flex items-center gap-3">
-                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-900/40 border border-white/20">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-emerald-600 flex items-center justify-center shadow-lg shadow-green-900/30 border-2 border-white">
                     <i class="fa-solid fa-futbol text-white text-2xl"></i>
                 </div>
                 <div>
-                    <h1 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight drop-shadow">ABSENSI KEHADIRAN CFA</h1>
-                    <p class="text-xs sm:text-sm text-emerald-200 font-semibold">Sistem Absensi Terpusat Real-Time (VPS)</p>
+                    <h1 class="text-xl sm:text-2xl font-black text-white tracking-tight drop-shadow-md">ABSENSI KEHADIRAN CFA</h1>
+                    <p class="text-xs sm:text-sm text-green-50 font-bold drop-shadow-sm">Sistem Absensi Terpusat Real-Time (VPS)</p>
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <div id="syncStatusBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold bg-amber-900/90 text-amber-200 border border-amber-400/60 shadow-sm">
-                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <div id="syncStatusBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold bg-white text-amber-800 border border-amber-300 shadow-md">
+                    <span class="w-2 h-2 rounded-full bg-amber-500"></span>
                     <span>Menghubungkan ke Server...</span>
                 </div>
-                <div id="liveClock" class="px-3 py-1.5 rounded-full text-xs font-mono font-bold bg-emerald-950/90 text-white border border-emerald-400/40 shadow-sm">
+                <div id="liveClock" class="px-3 py-1.5 rounded-full text-xs font-mono font-extrabold bg-white text-green-900 border border-green-200 shadow-md">
                     --:--:--
                 </div>
                 <button type="button" onclick="openOfficialModal()" title="Kelola Nomor HP Official"
-                    class="p-2 rounded-xl bg-emerald-950/90 hover:bg-emerald-800 text-white border border-emerald-400/40 shadow-sm transition">
+                    class="p-2 rounded-xl bg-white hover:bg-green-50 text-green-900 border border-green-200 shadow-md transition">
                     <i class="fa-solid fa-user-gear"></i>
                 </button>
             </div>
@@ -292,6 +292,25 @@
                             <button id="filterPillIzin" type="button" onclick="setStatusFilter('Izin')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition">Izin</button>
                         </div>
 
+                        <!-- Statistik Persentase Kehadiran di dalam Rekap -->
+                        <div class="mb-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                <span class="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-chart-pie text-emerald-600"></i> Statistik Kehadiran
+                                </span>
+                                <div class="flex flex-wrap items-center gap-3 text-[11px] font-bold">
+                                    <span class="text-emerald-700">Hadir: <span id="pctHadir">0%</span></span>
+                                    <span class="text-amber-700">Sakit: <span id="pctSakit">0%</span></span>
+                                    <span class="text-sky-700">Izin: <span id="pctIzin">0%</span></span>
+                                </div>
+                            </div>
+                            <div class="w-full h-3 rounded-full bg-slate-200 overflow-hidden flex">
+                                <div id="barHadir" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+                                <div id="barSakit" class="h-full bg-amber-400 transition-all duration-300" style="width: 0%"></div>
+                                <div id="barIzin" class="h-full bg-sky-500 transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                        </div>
+
                         <!-- Search & Reset -->
                         <div class="flex flex-col sm:flex-row gap-2 mb-4">
                             <div class="relative flex-1">
@@ -333,7 +352,7 @@
     </main>
 
     <!-- Footer -->
-    <footer class="text-center pb-6 px-4 text-xs text-amber-300 font-medium">
+    <footer class="text-center pb-6 px-4 text-xs text-white font-bold drop-shadow-sm">
         &copy; <span id="footerYear"></span> ABSENSI KEHADIRAN CFA — Terintegrasi Server VPS Real-Time
     </footer>
 
@@ -523,11 +542,11 @@
             const badge = document.getElementById('syncStatusBadge');
             if (!badge) return;
             if (connected) {
-                badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-950/90 text-emerald-200 border border-emerald-400/60 shadow-sm';
-                badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><span>Terhubung ke Server VPS (Live)</span>';
+                badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold bg-white text-emerald-800 border border-emerald-300 shadow-md';
+                badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span>Terhubung ke Server VPS (Live)</span>';
             } else {
-                badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold bg-amber-950/90 text-amber-200 border border-amber-400/60 shadow-sm';
-                badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>Menghubungkan ke Server...</span>';
+                badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold bg-white text-amber-800 border border-amber-300 shadow-md';
+                badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>Menghubungkan ke Server...</span>';
             }
         }
 
@@ -753,10 +772,32 @@
         }
 
         function renderTable() {
-            document.getElementById('statTotal').textContent = attendanceRecords.length;
-            document.getElementById('statHadir').textContent = attendanceRecords.filter(r => r.status === 'Hadir').length;
-            document.getElementById('statSakit').textContent = attendanceRecords.filter(r => r.status === 'Sakit').length;
-            document.getElementById('statIzin').textContent = attendanceRecords.filter(r => r.status === 'Izin').length;
+            const total = attendanceRecords.length;
+            const hadir = attendanceRecords.filter(r => r.status === 'Hadir').length;
+            const sakit = attendanceRecords.filter(r => r.status === 'Sakit').length;
+            const izin = attendanceRecords.filter(r => r.status === 'Izin').length;
+
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statHadir').textContent = hadir;
+            document.getElementById('statSakit').textContent = sakit;
+            document.getElementById('statIzin').textContent = izin;
+
+            // Update statistik persentase & progress bar di dalam rekap
+            const pHadir = total ? Math.round((hadir / total) * 100) : 0;
+            const pSakit = total ? Math.round((sakit / total) * 100) : 0;
+            const pIzin = total ? Math.round((izin / total) * 100) : 0;
+            const elPctH = document.getElementById('pctHadir');
+            const elPctS = document.getElementById('pctSakit');
+            const elPctI = document.getElementById('pctIzin');
+            const elBarH = document.getElementById('barHadir');
+            const elBarS = document.getElementById('barSakit');
+            const elBarI = document.getElementById('barIzin');
+            if (elPctH) elPctH.textContent = `${pHadir}%`;
+            if (elPctS) elPctS.textContent = `${pSakit}%`;
+            if (elPctI) elPctI.textContent = `${pIzin}%`;
+            if (elBarH) elBarH.style.width = `${pHadir}%`;
+            if (elBarS) elBarS.style.width = `${pSakit}%`;
+            if (elBarI) elBarI.style.width = `${pIzin}%`;
 
             const query = (document.getElementById('searchInput')?.value || '').toLowerCase();
             const filtered = attendanceRecords.filter(r => {
