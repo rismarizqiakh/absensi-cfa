@@ -1,57 +1,459 @@
-<!-- ... existing code ... -->
-                        <!-- Filter Status -->
-                        <div class="flex flex-wrap items-center gap-2 mb-3">
-                            <span class="text-xs font-semibold text-slate-500 mr-1">Filter Status:</span>
-                            <button id="filterPillALL" type="button" onclick="setStatusFilter('ALL')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white shadow-sm transition">Semua</button>
-                            <button id="filterPillHadir" type="button" onclick="setStatusFilter('Hadir')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">Hadir</button>
-                            <button id="filterPillSakit" type="button" onclick="setStatusFilter('Sakit')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition">Sakit</button>
-                            <button id="filterPillIzin" type="button" onclick="setStatusFilter('Izin')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition">Izin</button>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Absensi Kehadiran CFA — Sistem Terpusat (VPS)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- SheetJS untuk Export Excel (.xlsx) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background:
+                radial-gradient(circle at 80% 10%, rgba(245, 158, 11, 0.14), transparent 40%),
+                radial-gradient(circle at 15% 85%, rgba(16, 185, 129, 0.20), transparent 45%),
+                linear-gradient(135deg, #041d16 0%, #06281e 55%, #031510 100%);
+            min-height: 100vh;
+        }
+        .pitch-grid {
+            background-image:
+                linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 44px 44px;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade { animation: fadeIn 0.25s ease-out forwards; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased pitch-grid">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-5 right-5 z-[100] hidden max-w-sm bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-3 animate-fade">
+        <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
+        <p id="toastMessage" class="text-xs sm:text-sm font-semibold leading-snug"></p>
+    </div>
+
+    <!-- Header -->
+    <header class="sticky top-0 z-40 bg-[#041d16]/90 backdrop-blur-md border-b border-emerald-800/70">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg border border-emerald-300/30">
+                    <i class="fa-solid fa-futbol text-white text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-xl font-black tracking-tight text-white leading-tight">ABSENSI KEHADIRAN CFA</h1>
+                    <p class="text-[11px] sm:text-xs font-semibold text-emerald-300">Sistem Absensi Terpusat Real-Time (VPS)</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 sm:gap-3">
+                <span id="serverStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-950/90 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Menghubungkan...
+                </span>
+                <span id="liveClock" class="px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-white font-mono text-xs font-bold">00:00:00</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- PANEL KIRI: Mode Pengguna & Form -->
+            <div class="lg:col-span-4 space-y-5">
+                <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-2xl border border-emerald-100">
+                    <p class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-700 mb-2">Pilih Status Pengguna</p>
+                    <!-- Toggle Anggota / Official -->
+                    <div class="grid grid-cols-2 gap-2 p-1.5 bg-slate-100 rounded-2xl mb-5">
+                        <button id="roleBtnAnggota" type="button" onclick="switchRole('anggota')"
+                            class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-600 text-white shadow-md transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-futbol"></i> Anggota
+                        </button>
+                        <button id="roleBtnOfficial" type="button" onclick="switchRole('official')"
+                            class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-white transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-user-shield"></i> Official
+                        </button>
+                    </div>
+
+                    <!-- VIEW: ANGGOTA -->
+                    <div id="anggotaView" class="space-y-4">
+                        <div>
+                            <h2 class="text-lg font-extrabold text-slate-900">Form Absensi Anggota</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Isi data di bawah ini untuk mencatat kehadiran latihan hari ini.</p>
                         </div>
 
-                        <!-- Filter Rentang Tanggal (Untuk Rekap & Download) -->
-                        <div class="mb-4 p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-2.5">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <span class="text-xs font-extrabold text-emerald-900 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-calendar-days text-emerald-600"></i> Rentang Tanggal Download & Rekap
-                                </span>
-                                <span id="dateFilterSummary" class="text-[11px] font-bold text-emerald-700">Menampilkan semua tanggal</span>
+                        <form id="attendanceForm" class="space-y-3.5">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Nomor HP / WhatsApp *</label>
+                                <input id="inputHp" type="tel" required placeholder="Contoh: 081234567890"
+                                    class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm">
                             </div>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <button id="dateModeAll" type="button" onclick="setDateFilterMode('all')"
-                                    class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-700 text-white shadow-sm transition">Semua</button>
-                                <button id="dateModeDaily" type="button" onclick="setDateFilterMode('daily')"
-                                    class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition">Harian</button>
-                                <button id="dateModeMonthly" type="button" onclick="setDateFilterMode('monthly')"
-                                    class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition">Bulanan</button>
-                                <button id="dateModeCustom" type="button" onclick="setDateFilterMode('custom')"
-                                    class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition">Custom</button>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap Anggota *</label>
+                                <input id="inputNama" type="text" required placeholder="Contoh: Muhammad Rizki"
+                                    class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm">
                             </div>
-                            <!-- Input Harian -->
-                            <div id="dateInputDailyWrap" class="hidden flex flex-wrap items-center gap-2 pt-1">
-                                <label for="filterDailyDate" class="text-xs font-semibold text-slate-700">Pilih Tanggal:</label>
-                                <input id="filterDailyDate" type="date" onchange="renderTable()"
-                                    class="px-3 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs font-semibold outline-none focus:border-emerald-600">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Tahun Kelahiran *</label>
+                                <select id="inputTahunLahir" required
+                                    class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm bg-white">
+                                    <option value="">-- Pilih Tahun Lahir --</option>
+                                </select>
                             </div>
-                            <!-- Input Bulanan -->
-                            <div id="dateInputMonthlyWrap" class="hidden flex flex-wrap items-center gap-2 pt-1">
-                                <label for="filterMonthlyDate" class="text-xs font-semibold text-slate-700">Pilih Bulan:</label>
-                                <input id="filterMonthlyDate" type="month" onchange="renderTable()"
-                                    class="px-3 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs font-semibold outline-none focus:border-emerald-600">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1.5">Status Kehadiran *</label>
+                                <div class="grid grid-cols-3 gap-2">
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="statusKehadiran" value="Hadir" checked class="peer sr-only">
+                                        <div class="py-2.5 rounded-xl border-2 border-slate-200 text-center text-xs font-bold text-slate-600 peer-checked:border-emerald-500 peer-checked:bg-emerald-50 peer-checked:text-emerald-700 transition">
+                                            <i class="fa-solid fa-circle-check block text-base mb-0.5"></i> Hadir
+                                        </div>
+                                    </label>
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="statusKehadiran" value="Sakit" class="peer sr-only">
+                                        <div class="py-2.5 rounded-xl border-2 border-slate-200 text-center text-xs font-bold text-slate-600 peer-checked:border-amber-500 peer-checked:bg-amber-50 peer-checked:text-amber-700 transition">
+                                            <i class="fa-solid fa-notes-medical block text-base mb-0.5"></i> Sakit
+                                        </div>
+                                    </label>
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="statusKehadiran" value="Izin" class="peer sr-only">
+                                        <div class="py-2.5 rounded-xl border-2 border-slate-200 text-center text-xs font-bold text-slate-600 peer-checked:border-sky-500 peer-checked:bg-sky-50 peer-checked:text-sky-700 transition">
+                                            <i class="fa-solid fa-envelope-open-text block text-base mb-0.5"></i> Izin
+                                        </div>
+                                    </label>
+                                </div>
                             </div>
-                            <!-- Input Custom Range -->
-                            <div id="dateInputCustomWrap" class="hidden flex flex-wrap items-center gap-2 pt-1">
-                                <label for="filterStartDate" class="text-xs font-semibold text-slate-700">Dari:</label>
-                                <input id="filterStartDate" type="date" onchange="renderTable()"
-                                    class="px-3 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs font-semibold outline-none focus:border-emerald-600">
-                                <label for="filterEndDate" class="text-xs font-semibold text-slate-700">Sampai:</label>
-                                <input id="filterEndDate" type="date" onchange="renderTable()"
-                                    class="px-3 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs font-semibold outline-none focus:border-emerald-600">
+                            <button type="submit" id="submitAbsenBtn"
+                                class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold text-sm shadow-lg transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-paper-plane"></i> Kirim Absensi
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- VIEW: OFFICIAL -->
+                    <div id="officialView" class="hidden space-y-4">
+                        <div class="flex items-start gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-shield-halved text-lg"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base font-extrabold text-slate-900">Verifikasi Official CFA</h2>
+                                <p class="text-xs text-slate-500">Masukkan Nomor HP Official & password untuk membuka rekap.</p>
                             </div>
                         </div>
 
-                        <!-- Statistik Persentase Kehadiran di dalam Rekap -->
-<!-- ... existing code ... -->
+                        <!-- Form Login Official -->
+                        <form id="officialLoginForm" class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Nomor HP Official</label>
+                                <input id="officialPhoneInput" type="tel" required placeholder="Contoh: 085624743291"
+                                    class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-amber-500 outline-none text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Password</label>
+                                <input id="officialPassInput" type="password" required placeholder="Masukkan password"
+                                    class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-amber-500 outline-none text-sm">
+                            </div>
+                            <button type="submit"
+                                class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-extrabold text-sm shadow-lg transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-unlock-keyhole"></i> Buka Rekap Absensi
+                            </button>
+                        </form>
+
+                        <!-- Panel Official Terverifikasi -->
+                        <div id="officialVerifiedPanel" class="hidden space-y-3">
+                            <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-user-check"></i>
+                                </div>
+                                <div>
+                                    <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Akses Official Terverifikasi</p>
+                                    <p id="verifiedOfficialName" class="text-sm font-extrabold text-slate-900">-</p>
+                                    <p id="verifiedOfficialPhone" class="text-xs font-mono text-emerald-700">-</p>
+                                </div>
+                            </div>
+                            <p class="text-xs text-slate-600 leading-relaxed">
+                                Seluruh status kehadiran anggota dari server VPS telah terbuka di panel rekap sebelah kanan.
+                            </p>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button type="button" onclick="openOfficialModal()"
+                                    class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                                    <i class="fa-solid fa-users-gear"></i> Kelola Official
+                                </button>
+                                <button type="button" onclick="logoutOfficial()"
+                                    class="py-2.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                                    <i class="fa-solid fa-lock"></i> Kunci & Keluar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PANEL KANAN: Statistik & Rekap Absensi -->
+            <div class="lg:col-span-8 space-y-5">
+                <!-- Kartu Ringkasan -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+                    <div class="bg-white rounded-3xl p-4 shadow-lg border border-slate-100">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Total</span>
+                            <i class="fa-solid fa-users text-emerald-600"></i>
+                        </div>
+                        <p id="statTotal" class="text-2xl sm:text-3xl font-black text-slate-900">0</p>
+                    </div>
+                    <div class="bg-emerald-50 rounded-3xl p-4 shadow-lg border border-emerald-200">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">Hadir</span>
+                            <i class="fa-solid fa-circle-check text-emerald-600"></i>
+                        </div>
+                        <p id="statHadir" class="text-2xl sm:text-3xl font-black text-emerald-700">0</p>
+                    </div>
+                    <div class="bg-amber-50 rounded-3xl p-4 shadow-lg border border-amber-200">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">Sakit</span>
+                            <i class="fa-solid fa-notes-medical text-amber-600"></i>
+                        </div>
+                        <p id="statSakit" class="text-2xl sm:text-3xl font-black text-amber-700">0</p>
+                    </div>
+                    <div class="bg-sky-50 rounded-3xl p-4 shadow-lg border border-sky-200">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-700">Izin</span>
+                            <i class="fa-solid fa-envelope-open-text text-sky-600"></i>
+                        </div>
+                        <p id="statIzin" class="text-2xl sm:text-3xl font-black text-sky-700">0</p>
+                    </div>
+                </div>
+
+                <!-- Area Terkunci (Saat Bukan Official) -->
+                <div id="lockedRecapCard" class="bg-white/95 rounded-3xl p-8 sm:p-12 text-center shadow-2xl border border-emerald-100">
+                    <div class="w-16 h-16 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-3xl mx-auto mb-4">
+                        <i class="fa-solid fa-lock"></i>
+                    </div>
+                    <h3 class="text-lg sm:text-xl font-extrabold text-slate-900">Rekap Kehadiran Dilindungi</h3>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1.5 max-w-md mx-auto">
+                        Hanya <strong>Official / Coach CFA</strong> yang terdaftar yang dapat melihat, mengedit status, dan mengunduh rekap kehadiran seluruh anggota.
+                    </p>
+                    <button type="button" onclick="switchRole('official')"
+                        class="mt-5 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow-md transition inline-flex items-center gap-2">
+                        <i class="fa-solid fa-user-shield"></i> Masuk Sebagai Official
+                    </button>
+                </div>
+
+                <!-- Area Rekap Terbuka (Saat Official Terverifikasi) -->
+                <div id="unlockedRecapCard" class="hidden bg-white rounded-3xl p-5 sm:p-6 shadow-2xl border border-emerald-100 space-y-4">
+                    <!-- Header Rekap & Tombol Download -->
+                    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                        <div>
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold mb-1.5">
+                                <i class="fa-solid fa-shield-halved"></i> Mode Official Aktif
+                            </span>
+                            <h2 class="text-xl font-black text-slate-900">Daftar Kehadiran Seluruh Anggota</h2>
+                            <p class="text-xs text-slate-500">Data tersinkron otomatis dari server VPS setiap 15 detik.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="loadDataFromServer(true)"
+                                class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+                                <i class="fa-solid fa-rotate"></i> Refresh
+                            </button>
+                            <button type="button" onclick="downloadCSV()"
+                                class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+                                <i class="fa-solid fa-file-csv"></i> Spreadsheet
+                            </button>
+                            <button type="button" onclick="downloadExcel()"
+                                class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+                                <i class="fa-solid fa-file-excel"></i> Excel
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Filter Status -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs font-semibold text-slate-500 mr-1">Filter Status:</span>
+                        <button id="filterPillALL" type="button" onclick="setStatusFilter('ALL')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white shadow-sm transition">Semua</button>
+                        <button id="filterPillHadir" type="button" onclick="setStatusFilter('Hadir')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">Hadir</button>
+                        <button id="filterPillSakit" type="button" onclick="setStatusFilter('Sakit')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition">Sakit</button>
+                        <button id="filterPillIzin" type="button" onclick="setStatusFilter('Izin')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition">Izin</button>
+                    </div>
+
+                    <!-- Filter Rentang Tanggal (Untuk Rekap & Download) -->
+                    <div class="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-extrabold text-emerald-900 flex items-center gap-1.5">
+                                <i class="fa-solid fa-calendar-days text-emerald-600"></i> Rentang Tanggal Download & Rekap
+                            </span>
+                            <span id="dateFilterSummary" class="text-[11px] font-bold text-emerald-700">Menampilkan semua tanggal</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button id="dateModeAll" type="button" onclick="setDateFilterMode('all')"
+                                class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-700 text-white shadow-sm transition">Semua</button>
+                            <button id="dateModeDaily" type="button" onclick="setDateFilterMode('daily')"
+                                class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition">Harian</button>
+                            <button id="dateModeMonthly" type="button" onclick="setDateFilterMode('monthly')"
+                                class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition">Bulanan</button>
+                            <button id="dateModeCustom" type="button" onclick="setDateFilterMode('custom')"
+                                class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition">Custom</button>
+                        </div>
+                        <div id="dateInputDailyWrap" class="hidden flex flex-wrap items-center gap-2 pt-1">
+                            <label for="filterDailyDate" class="text-xs font-semibold text-slate-700">Pilih Tanggal:</label>
+                            <input id="filterDailyDate" type="date" onchange="renderTable()"
+                                class="px-3 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs font-semibold outline-none focus:border-emerald-600">
+                        </div>
+                        <div id="dateInputMonthlyWrap" class="hidden flex flex-wrap items-center gap-2 pt-1">
+                            <label for="filterMonthlyDate" class="text-xs font-semibold text-slate-700">Pilih Bulan:</label>
+                            <input id="filterMonthlyDate" type="month" onchange="renderTable()"
+                                class="px-3 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs font-semibold outline-none focus:border-emerald-600">
+                        </div>
+                        <div id="dateInputCustomWrap" class="hidden flex flex-wrap items-center gap-2 pt-1">
+                            <label for="filterStartDate" class="text-xs font-semibold text-slate-700">Dari:</label>
+                            <input id="filterStartDate" type="date" onchange="renderTable()"
+                                class="px-3 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs font-semibold outline-none focus:border-emerald-600">
+                            <label for="filterEndDate" class="text-xs font-semibold text-slate-700">Sampai:</label>
+                            <input id="filterEndDate" type="date" onchange="renderTable()"
+                                class="px-3 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs font-semibold outline-none focus:border-emerald-600">
+                        </div>
+                    </div>
+
+                    <!-- Statistik Persentase Kehadiran -->
+                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                        <div class="flex items-center justify-between text-xs font-extrabold text-slate-700">
+                            <span><i class="fa-solid fa-chart-pie text-emerald-600 mr-1.5"></i> Statistik Persentase Kehadiran</span>
+                            <span id="statPercentText" class="text-emerald-700">Hadir: 0% • Sakit: 0% • Izin: 0%</span>
+                        </div>
+                        <div class="w-full h-3 rounded-full bg-slate-200 overflow-hidden flex">
+                            <div id="barHadir" class="bg-emerald-500 h-full transition-all duration-500" style="width:0%"></div>
+                            <div id="barSakit" class="bg-amber-400 h-full transition-all duration-500" style="width:0%"></div>
+                            <div id="barIzin" class="bg-sky-500 h-full transition-all duration-500" style="width:0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Pencarian & Reset -->
+                    <div class="flex flex-col sm:flex-row gap-2.5">
+                        <div class="relative flex-1">
+                            <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 text-xs"></i>
+                            <input id="searchInput" type="text" oninput="renderTable()" placeholder="Cari nama, nomor HP, atau tahun lahir..."
+                                class="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-xs sm:text-sm">
+                        </div>
+                        <button type="button" onclick="confirmResetAll()"
+                            class="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                            <i class="fa-solid fa-trash-can"></i> Reset Semua Data
+                        </button>
+                    </div>
+
+                    <!-- Tabel Rekap -->
+                    <div class="overflow-x-auto rounded-2xl border border-slate-200">
+                        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                            <thead>
+                                <tr class="bg-slate-900 text-white text-[11px] uppercase tracking-wider font-bold">
+                                    <th class="py-3 px-3">No</th>
+                                    <th class="py-3 px-3">Anggota & HP</th>
+                                    <th class="py-3 px-3">Waktu Absen</th>
+                                    <th class="py-3 px-3">Tahun Lahir / Usia</th>
+                                    <th class="py-3 px-3">Status (Edit)</th>
+                                    <th class="py-3 px-3 text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="attendanceTableBody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+
+                    <!-- Panel History Kegiatan Official (KHUSUS ADMIN 085624743291) -->
+                    <div id="adminHistoryPanel" class="hidden pt-3 border-t border-slate-200 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                                <i class="fa-solid fa-clock-rotate-left text-amber-600"></i> History Kegiatan Official (Khusus Admin)
+                            </h3>
+                            <span id="historyCountBadge" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">0 Log</span>
+                        </div>
+                        <div id="adminHistoryList" class="max-h-56 overflow-y-auto space-y-2 pr-1"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="text-center py-6 px-4 text-xs text-emerald-200/80">
+        &copy; <span id="footerYear"></span> <strong class="text-white">Cimahi Football Academy (CFA)</strong> — Sistem Absensi Terpusat VPS.
+    </footer>
+
+    <!-- Modal Kelola Official -->
+    <div id="officialModal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden animate-fade">
+            <div class="p-5 bg-amber-50 border-b border-amber-100 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center">
+                        <i class="fa-solid fa-user-shield text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-extrabold text-slate-900">Kelola HP Official CFA</h3>
+                        <p class="text-[11px] text-slate-500">Tersimpan permanen di Server VPS</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeOfficialModal()" class="w-8 h-8 rounded-xl bg-white text-slate-500 hover:text-slate-800 flex items-center justify-center border border-slate-200">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div class="p-3 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold text-amber-900">Daftar Official Terdaftar</span>
+                        <span id="officialCountBadge" class="px-2 py-0.5 rounded-full bg-amber-200 text-amber-900 text-[10px] font-bold">0 Official</span>
+                    </div>
+                    <div id="officialListContainer" class="max-h-52 overflow-y-auto space-y-1.5 pr-1"></div>
+                </div>
+                <form id="officialSaveForm" class="space-y-2.5">
+                    <input id="formOfficialName" type="text" required placeholder="Nama / Jabatan (mis. Coach Budi)"
+                        class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-amber-500">
+                    <input id="formOfficialPhone" type="tel" required placeholder="Nomor HP (mis. 08123456789)"
+                        class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-amber-500">
+                    <div class="flex gap-2">
+                        <input id="formOfficialPass" type="text" required placeholder="Password (default: cfa123)"
+                            class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-amber-500">
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold transition">Save</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Konfirmasi Reset / Hapus -->
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl w-full max-w-sm p-6 text-center shadow-2xl animate-fade">
+            <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-2xl mx-auto mb-3">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h3 id="confirmModalTitle" class="text-base font-extrabold text-slate-900">Konfirmasi</h3>
+            <p id="confirmModalText" class="text-xs text-slate-500 mt-1.5"></p>
+            <div class="grid grid-cols-2 gap-2.5 mt-5">
+                <button type="button" onclick="closeConfirmModal()" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Batal</button>
+                <button id="confirmModalYesBtn" type="button" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SUPER_ADMIN_PHONE = '085624743291';
+        const DEFAULT_OFFICIALS = [
+            { name: 'Admin / Head Coach CFA', phone: '081807132341', password: 'cfa123' },
+            { name: 'Admin CFA', phone: '085624743291', password: 'cfa123' },
+            { name: 'Coach Budi', phone: '081224600720', password: 'cfa123' },
+            { name: 'Coach Kiper Marcell Akmal', phone: '085861910158', password: 'cfa123' },
+            { name: 'Coach Ilham', phone: '083863288424', password: 'cfa123' },
+            { name: 'Coach Dedi', phone: '0881022700140', password: 'cfa123' },
+            { name: 'Dharmawan', phone: '088706347271', password: 'cfa123' }
+        ];
+
+        let attendanceRecords = [];
         let registeredOfficials = [...DEFAULT_OFFICIALS];
+        let activityLogs = [];
         let verifiedOfficial = null;
         let currentStatusFilter = 'ALL';
         let currentDateFilterMode = 'all';
@@ -64,7 +466,196 @@
             initDateFilterDefaults();
             initBirthYearDropdown();
             updateClock();
-<!-- ... existing code ... -->
+            setInterval(updateClock, 1000);
+
+            await loadDataFromServer(false);
+            setInterval(() => loadDataFromServer(false), 15000);
+        });
+
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toastIcon');
+            const text = document.getElementById('toastMessage');
+            if (!toast || !icon || !text) return;
+            text.textContent = msg;
+            icon.className = type === 'error'
+                ? 'fa-solid fa-circle-exclamation text-rose-400 text-lg'
+                : 'fa-solid fa-circle-check text-emerald-400 text-lg';
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 3500);
+        }
+
+        function updateClock() {
+            const now = new Date();
+            const el = document.getElementById('liveClock');
+            if (el) el.textContent = now.toLocaleTimeString('id-ID', { hour12: false });
+        }
+
+        function initBirthYearDropdown() {
+            const sel = document.getElementById('inputTahunLahir');
+            if (!sel) return;
+            const currentYear = new Date().getFullYear();
+            for (let y = currentYear - 4; y >= currentYear - 18; y--) {
+                const opt = document.createElement('option');
+                opt.value = y;
+                opt.textContent = `${y} (Usia ${currentYear - y} Thn / KU-${currentYear - y})`;
+                sel.appendChild(opt);
+            }
+        }
+
+        function mergeOfficials(serverList) {
+            const map = new Map();
+            DEFAULT_OFFICIALS.forEach(o => map.set(o.phone, { ...o }));
+            if (Array.isArray(serverList)) {
+                serverList.forEach(o => {
+                    if (o && o.phone) map.set(String(o.phone).trim(), {
+                        name: o.name || 'Official CFA',
+                        phone: String(o.phone).trim(),
+                        password: o.password || 'cfa123'
+                    });
+                });
+            }
+            return Array.from(map.values());
+        }
+
+        async function loadDataFromServer(showNotice = false) {
+            const badge = document.getElementById('serverStatusBadge');
+            try {
+                const res = await fetch('/api/data', { cache: 'no-store' });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                attendanceRecords = Array.isArray(data.attendance) ? data.attendance : [];
+                registeredOfficials = mergeOfficials(data.officials);
+                activityLogs = Array.isArray(data.logs) ? data.logs : [];
+                if (badge) {
+                    badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-950/90 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold';
+                    badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Terhubung ke Server VPS (Live)';
+                }
+                renderTable();
+                renderOfficialList();
+                renderAdminHistory();
+                if (showNotice) showToast('Data berhasil disinkronkan dari server VPS.');
+            } catch (err) {
+                if (badge) {
+                    badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-950/90 border border-amber-500/40 text-amber-300 text-[11px] font-bold';
+                    badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400"></span> Mode Offline / Lokal';
+                }
+                registeredOfficials = mergeOfficials(JSON.parse(localStorage.getItem('cfa_officials') || '[]'));
+                attendanceRecords = JSON.parse(localStorage.getItem('cfa_attendance') || '[]');
+                activityLogs = JSON.parse(localStorage.getItem('cfa_logs') || '[]');
+                renderTable();
+                renderOfficialList();
+                renderAdminHistory();
+            }
+        }
+
+        async function syncToServer() {
+            localStorage.setItem('cfa_attendance', JSON.stringify(attendanceRecords));
+            localStorage.setItem('cfa_officials', JSON.stringify(registeredOfficials));
+            localStorage.setItem('cfa_logs', JSON.stringify(activityLogs));
+            try {
+                await fetch('/api/save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        attendance: attendanceRecords,
+                        officials: registeredOfficials,
+                        logs: activityLogs
+                    })
+                });
+            } catch (_) {}
+        }
+
+        function addActivityLog(action, detail) {
+            if (!verifiedOfficial) return;
+            activityLogs.unshift({
+                id: Date.now(),
+                time: new Date().toLocaleString('id-ID') + ' WIB',
+                actorName: verifiedOfficial.name,
+                actorPhone: verifiedOfficial.phone,
+                action,
+                detail
+            });
+            if (activityLogs.length > 100) activityLogs.pop();
+        }
+
+        function switchRole(role) {
+            const btnA = document.getElementById('roleBtnAnggota');
+            const btnO = document.getElementById('roleBtnOfficial');
+            const viewA = document.getElementById('anggotaView');
+            const viewO = document.getElementById('officialView');
+
+            if (role === 'anggota') {
+                btnA.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-600 text-white shadow-md transition flex items-center justify-center gap-2';
+                btnO.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-white transition flex items-center justify-center gap-2';
+                viewA.classList.remove('hidden');
+                viewO.classList.add('hidden');
+            } else {
+                btnO.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md transition flex items-center justify-center gap-2';
+                btnA.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-white transition flex items-center justify-center gap-2';
+                viewO.classList.remove('hidden');
+                viewA.classList.add('hidden');
+            }
+        }
+
+        // Submit Absensi Anggota
+        document.getElementById('attendanceForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const hp = document.getElementById('inputHp').value.trim();
+            const nama = document.getElementById('inputNama').value.trim();
+            const tahunLahir = Number(document.getElementById('inputTahunLahir').value);
+            const status = document.querySelector('input[name="statusKehadiran"]:checked')?.value || 'Hadir';
+            const now = new Date();
+            const usia = now.getFullYear() - tahunLahir;
+            const dateKey = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+            const timestamp = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) +
+                ' pukul ' + now.toLocaleTimeString('id-ID', { hour12: false }) + ' WIB';
+
+            const record = {
+                id: Date.now(),
+                hp, nama, tahunLahir,
+                usia: `${usia} Tahun (KU-${usia})`,
+                status, dateKey, timestamp,
+                editedBy: '', editedAt: ''
+            };
+
+            attendanceRecords.unshift(record);
+            await syncToServer();
+            renderTable();
+            this.reset();
+            showToast(`Terima kasih ${nama}, absensi (${status}) berhasil disimpan!`);
+        });
+
+        // Login Official
+        document.getElementById('officialLoginForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+            const phone = document.getElementById('officialPhoneInput').value.trim();
+            const pass = document.getElementById('officialPassInput').value.trim();
+            const matched = registeredOfficials.find(o => o.phone === phone && o.password === pass);
+            if (!matched) return showToast('Nomor HP atau password Official salah!', 'error');
+
+            verifiedOfficial = matched;
+            document.getElementById('officialLoginForm').classList.add('hidden');
+            document.getElementById('officialVerifiedPanel').classList.remove('hidden');
+            document.getElementById('verifiedOfficialName').textContent = matched.name;
+            document.getElementById('verifiedOfficialPhone').textContent = matched.phone;
+            document.getElementById('lockedRecapCard').classList.add('hidden');
+            document.getElementById('unlockedRecapCard').classList.remove('hidden');
+            renderTable();
+            renderAdminHistory();
+            showToast(`Selamat datang, ${matched.name}!`);
+        });
+
+        function logoutOfficial() {
+            verifiedOfficial = null;
+            document.getElementById('officialLoginForm').classList.remove('hidden');
+            document.getElementById('officialVerifiedPanel').classList.add('hidden');
+            document.getElementById('lockedRecapCard').classList.remove('hidden');
+            document.getElementById('unlockedRecapCard').classList.add('hidden');
+            document.getElementById('officialLoginForm').reset();
+            renderAdminHistory();
+        }
+
         function setStatusFilter(status) {
             currentStatusFilter = status;
             const styles = {
@@ -101,12 +692,7 @@
 
         function setDateFilterMode(mode) {
             currentDateFilterMode = mode;
-            const mapBtn = {
-                all: 'dateModeAll',
-                daily: 'dateModeDaily',
-                monthly: 'dateModeMonthly',
-                custom: 'dateModeCustom'
-            };
+            const mapBtn = { all: 'dateModeAll', daily: 'dateModeDaily', monthly: 'dateModeMonthly', custom: 'dateModeCustom' };
             Object.keys(mapBtn).forEach(k => {
                 const btn = document.getElementById(mapBtn[k]);
                 if (!btn) return;
@@ -114,16 +700,13 @@
                     ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-700 text-white shadow-sm transition'
                     : 'px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition';
             });
-
             document.getElementById('dateInputDailyWrap')?.classList.toggle('hidden', mode !== 'daily');
             document.getElementById('dateInputMonthlyWrap')?.classList.toggle('hidden', mode !== 'monthly');
             document.getElementById('dateInputCustomWrap')?.classList.toggle('hidden', mode !== 'custom');
-
             renderTable();
         }
 
         function getRecordISODate(record) {
-            // Prioritas 1: parse dari ID (Date.now())
             const numId = Number(record.id);
             if (!Number.isNaN(numId) && numId > 1600000000000) {
                 const d = new Date(numId);
@@ -131,14 +714,10 @@
                     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
                 }
             }
-            // Prioritas 2: parse dari dateKey format dd/mm/yyyy
             if (record.dateKey && typeof record.dateKey === 'string') {
                 const parts = record.dateKey.split('/');
-                if (parts.length === 3) {
-                    const [dd, mm, yyyy] = parts;
-                    if (yyyy.length === 4) {
-                        return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
-                    }
+                if (parts.length === 3 && parts[2].length === 4) {
+                    return `${parts[2]}-${String(parts[1]).padStart(2, '0')}-${String(parts[0]).padStart(2, '0')}`;
                 }
             }
             return '';
@@ -181,7 +760,20 @@
             const hadir = dateFiltered.filter(r => r.status === 'Hadir').length;
             const sakit = dateFiltered.filter(r => r.status === 'Sakit').length;
             const izin = dateFiltered.filter(r => r.status === 'Izin').length;
-<!-- ... existing code ... -->
+
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statHadir').textContent = hadir;
+            document.getElementById('statSakit').textContent = sakit;
+            document.getElementById('statIzin').textContent = izin;
+
+            const pH = total ? Math.round((hadir / total) * 100) : 0;
+            const pS = total ? Math.round((sakit / total) * 100) : 0;
+            const pI = total ? Math.round((izin / total) * 100) : 0;
+            document.getElementById('statPercentText').textContent = `Hadir: ${pH}% • Sakit: ${pS}% • Izin: ${pI}%`;
+            document.getElementById('barHadir').style.width = `${pH}%`;
+            document.getElementById('barSakit').style.width = `${pS}%`;
+            document.getElementById('barIzin').style.width = `${pI}%`;
+
             const query = (document.getElementById('searchInput')?.value || '').toLowerCase();
             const filtered = dateFiltered.filter(r => {
                 const matchStatus = currentStatusFilter === 'ALL' || r.status === currentStatusFilter;
@@ -191,20 +783,206 @@
                     String(r.tahunLahir || '').includes(query);
                 return matchStatus && matchQuery;
             });
-<!-- ... existing code ... -->
+
+            const tbody = document.getElementById('attendanceTableBody');
+            if (!tbody) return;
+            if (!filtered.length) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-slate-400 text-xs font-semibold">Belum ada data absensi yang sesuai filter.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filtered.map((r, i) => {
+                const badgeClass = r.status === 'Hadir'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                    : r.status === 'Sakit'
+                        ? 'bg-amber-50 text-amber-700 border-amber-300'
+                        : 'bg-sky-50 text-sky-700 border-sky-300';
+                const editedBadge = r.editedBy
+                    ? `<div class="text-[10px] text-slate-500 mt-1" title="${r.editedAt || ''}"><i class="fa-solid fa-pen-to-square text-amber-500"></i> Diubah: <strong>${r.editedBy}</strong></div>`
+                    : '';
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3 px-3 font-mono text-slate-400">${i + 1}</td>
+                        <td class="py-3 px-3">
+                            <p class="font-bold text-slate-900">${r.nama}</p>
+                            <p class="text-[11px] font-mono text-slate-500">${r.hp}</p>
+                        </td>
+                        <td class="py-3 px-3 text-[11px] text-slate-600">${r.timestamp}</td>
+                        <td class="py-3 px-3 text-[11px]">
+                            <span class="font-bold text-slate-800">Tahun ${r.tahunLahir}</span><br>
+                            <span class="text-emerald-700 font-semibold">${r.usia}</span>
+                        </td>
+                        <td class="py-3 px-3">
+                            <select onchange="updateAttendanceStatus(${r.id}, this.value)"
+                                class="px-2.5 py-1 rounded-xl border text-xs font-bold outline-none cursor-pointer ${badgeClass}">
+                                <option value="Hadir" ${r.status === 'Hadir' ? 'selected' : ''}>Hadir</option>
+                                <option value="Sakit" ${r.status === 'Sakit' ? 'selected' : ''}>Sakit</option>
+                                <option value="Izin" ${r.status === 'Izin' ? 'selected' : ''}>Izin</option>
+                            </select>
+                            ${editedBadge}
+                        </td>
+                        <td class="py-3 px-3 text-center">
+                            <button type="button" onclick="confirmDeleteRecord(${r.id}, '${String(r.nama).replace(/'/g, "\\'")}')"
+                                class="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition" title="Hapus Data">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function updateAttendanceStatus(id, newStatus) {
+            const rec = attendanceRecords.find(r => r.id === id);
+            if (!rec) return;
+            const oldStatus = rec.status;
+            rec.status = newStatus;
+            rec.editedBy = verifiedOfficial ? verifiedOfficial.name : 'Official';
+            rec.editedAt = new Date().toLocaleString('id-ID') + ' WIB';
+            addActivityLog('UBAH STATUS', `${rec.nama}: ${oldStatus} → ${newStatus}`);
+            await syncToServer();
+            renderTable();
+            renderAdminHistory();
+            showToast(`Status ${rec.nama} diubah menjadi ${newStatus}.`);
+        }
+
+        function confirmDeleteRecord(id, nama) {
+            openConfirmModal('Hapus Data Absensi', `Yakin ingin menghapus data absensi atas nama "${nama}"?`, async () => {
+                attendanceRecords = attendanceRecords.filter(r => r.id !== id);
+                addActivityLog('HAPUS DATA', `Menghapus absensi: ${nama}`);
+                await syncToServer();
+                renderTable();
+                renderAdminHistory();
+                showToast(`Data ${nama} telah dihapus.`);
+            });
+        }
+
+        function confirmResetAll() {
+            openConfirmModal('Reset Semua Data', 'Semua data absensi akan dihapus permanen. Pastikan Anda sudah download cadangan Excel/CSV.', async () => {
+                const count = attendanceRecords.length;
+                attendanceRecords = [];
+                addActivityLog('RESET SEMUA', `Mereset ${count} data absensi`);
+                await syncToServer();
+                renderTable();
+                renderAdminHistory();
+                showToast('Seluruh data absensi telah direset.');
+            });
+        }
+
+        function openConfirmModal(title, text, onYes) {
+            document.getElementById('confirmModalTitle').textContent = title;
+            document.getElementById('confirmModalText').textContent = text;
+            const btn = document.getElementById('confirmModalYesBtn');
+            btn.onclick = async () => {
+                closeConfirmModal();
+                await onYes();
+            };
+            document.getElementById('confirmModal').classList.remove('hidden');
+        }
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+        }
+
+        // Render History Kegiatan Official (Hanya Admin 085624743291)
+        function renderAdminHistory() {
+            const panel = document.getElementById('adminHistoryPanel');
+            const list = document.getElementById('adminHistoryList');
+            const badge = document.getElementById('historyCountBadge');
+            if (!panel || !list || !badge) return;
+
+            if (!verifiedOfficial || verifiedOfficial.phone !== SUPER_ADMIN_PHONE) {
+                panel.classList.add('hidden');
+                return;
+            }
+            panel.classList.remove('hidden');
+            badge.textContent = `${activityLogs.length} Log`;
+            if (!activityLogs.length) {
+                list.innerHTML = '<p class="text-xs text-slate-400 text-center py-3">Belum ada aktivitas perubahan atau penghapusan.</p>';
+                return;
+            }
+            list.innerHTML = activityLogs.map(log => `
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-2 text-xs">
+                    <div>
+                        <span class="inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px] mr-1">${log.action}</span>
+                        <span class="font-bold text-slate-800">${log.actorName}</span>
+                        <p class="text-slate-600 mt-0.5">${log.detail}</p>
+                    </div>
+                    <span class="text-[10px] text-slate-400 shrink-0">${log.time}</span>
+                </div>
+            `).join('');
+        }
+
+        // Kelola Official
+        function openOfficialModal() {
+            renderOfficialList();
+            document.getElementById('officialModal').classList.remove('hidden');
+        }
+        function closeOfficialModal() {
+            editingOfficialPhone = null;
+            document.getElementById('officialSaveForm').reset();
+            document.getElementById('officialModal').classList.add('hidden');
+        }
+        function renderOfficialList() {
+            const container = document.getElementById('officialListContainer');
+            const badge = document.getElementById('officialCountBadge');
+            if (!container || !badge) return;
+            badge.textContent = `${registeredOfficials.length} Official`;
+            container.innerHTML = registeredOfficials.map(o => `
+                <div class="p-2.5 rounded-xl bg-white border border-amber-200 flex items-center justify-between gap-2">
+                    <div>
+                        <p class="text-xs font-extrabold text-slate-900">${o.name}</p>
+                        <p class="text-[11px] font-mono text-amber-700">${o.phone}</p>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <button type="button" onclick="editOfficial('${o.phone}')" class="p-1.5 text-slate-500 hover:text-amber-600"><i class="fa-solid fa-pen-to-square"></i></button>
+                        <button type="button" onclick="deleteOfficial('${o.phone}')" class="p-1.5 text-slate-400 hover:text-rose-600"><i class="fa-solid fa-trash-can"></i></button>
+                    </div>
+                </div>
+            `).join('');
+        }
+        function editOfficial(phone) {
+            const o = registeredOfficials.find(x => x.phone === phone);
+            if (!o) return;
+            editingOfficialPhone = phone;
+            document.getElementById('formOfficialName').value = o.name;
+            document.getElementById('formOfficialPhone').value = o.phone;
+            document.getElementById('formOfficialPass').value = o.password;
+        }
+        async function deleteOfficial(phone) {
+            if (registeredOfficials.length <= 1) return showToast('Minimal harus ada 1 Official.', 'error');
+            registeredOfficials = registeredOfficials.filter(o => o.phone !== phone);
+            await syncToServer();
+            renderOfficialList();
+            showToast('Official berhasil dihapus.');
+        }
+        document.getElementById('officialSaveForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const name = document.getElementById('formOfficialName').value.trim();
+            const phone = document.getElementById('formOfficialPhone').value.trim();
+            const password = document.getElementById('formOfficialPass').value.trim();
+            if (editingOfficialPhone) {
+                registeredOfficials = registeredOfficials.filter(o => o.phone !== editingOfficialPhone);
+                editingOfficialPhone = null;
+            }
+            const existingIdx = registeredOfficials.findIndex(o => o.phone === phone);
+            if (existingIdx >= 0) registeredOfficials[existingIdx] = { name, phone, password };
+            else registeredOfficials.push({ name, phone, password });
+            await syncToServer();
+            renderOfficialList();
+            this.reset();
+            showToast('Data Official berhasil disimpan!');
+        });
+
+        // Export CSV & Excel dengan Filter Rentang Tanggal
         function getDateFilterFilenameTag() {
-            if (currentDateFilterMode === 'daily') {
-                return 'Harian_' + (document.getElementById('filterDailyDate')?.value || 'all');
-            }
-            if (currentDateFilterMode === 'monthly') {
-                return 'Bulanan_' + (document.getElementById('filterMonthlyDate')?.value || 'all');
-            }
+            if (currentDateFilterMode === 'daily') return 'Harian_' + (document.getElementById('filterDailyDate')?.value || 'all');
+            if (currentDateFilterMode === 'monthly') return 'Bulanan_' + (document.getElementById('filterMonthlyDate')?.value || 'all');
             if (currentDateFilterMode === 'custom') {
                 const s = document.getElementById('filterStartDate')?.value || '';
                 const e = document.getElementById('filterEndDate')?.value || '';
                 return `Custom_${s}_sd_${e}`;
             }
-            return `Semua_${new Date().toISOString().slice(0,10)}`;
+            return `Semua_${new Date().toISOString().slice(0, 10)}`;
         }
 
         function downloadCSV() {
