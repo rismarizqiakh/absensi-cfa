@@ -603,17 +603,6 @@
             `).join('');
         }
 
-        function clearActivityLogs() {
-            if (!isSuperAdmin()) return;
-            activityLogs = [];
-            try {
-                localStorage.removeItem(ACTIVITY_LOG_KEY);
-            } catch (e) {}
-            renderActivityLogs();
-            showToast('Log riwayat kegiatan berhasil dibersihkan.', 'info');
-        }
-        }
-
         async function syncFromVPS(showNotif = false) {
             try {
                 const res = await fetch(`${API_BASE_URL}/data?_t=${Date.now()}`, { cache: 'no-store' });
