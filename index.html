@@ -398,6 +398,15 @@
         let verifiedOfficial = null;
         let currentStatusFilter = 'ALL';
         let editingOfficialPhone = null;
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const yearEl = document.getElementById('footerYear');
+            if (yearEl) yearEl.textContent = new Date().getFullYear();
+
+            initBirthYearDropdown();
+            updateClock();
+            setInterval(updateClock, 1000);
+
             loadFromLocalCache();
             renderOfficialListInModal();
             restoreOfficialSession();
