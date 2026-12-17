@@ -34,10 +34,10 @@
 <body class="bg-[#0b4a33] text-slate-800 antialiased pitch-lines">
 
     <!-- Toast Notification -->
-        }
-    </style>
-</head>
-<body class="bg-green-600 text-slate-800 antialiased pitch-lines">
+    <div id="toastContainer" class="fixed top-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Header -->
+    <header class="max-w-6xl mx-auto px-4 pt-6 pb-5">
         <div class="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div class="flex items-center gap-3">
                 <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-emerald-600 flex items-center justify-center shadow-lg shadow-green-900/30 border-2 border-white">
@@ -816,9 +816,9 @@
             }
 
             const badgeColor = {
-                Hadir: 'bg-emerald-100 text-emerald-800',
-                Sakit: 'bg-amber-100 text-amber-800',
-                Izin: 'bg-sky-100 text-sky-800'
+                Hadir: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+                Sakit: 'bg-amber-100 text-amber-800 border-amber-300',
+                Izin: 'bg-sky-100 text-sky-800 border-sky-300'
             };
             tbody.innerHTML = filtered.map((r, i) => `
                 <tr class="hover:bg-slate-50 transition">
@@ -835,7 +835,13 @@
                         <p class="text-[11px] text-emerald-700 font-bold">${escapeHTML(r.usia)} Tahun (KU-${escapeHTML(r.usia)})</p>
                     </td>
                     <td class="py-3 px-3">
-                        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${badgeColor[r.status] || 'bg-slate-200'}">${escapeHTML(r.status)}</span>
+                        <select onchange="updateAttendanceStatus('${escapeHTML(r.id)}', this.value)"
+                            class="px-2.5 py-1 rounded-full text-[11px] font-bold border outline-none cursor-pointer transition ${badgeColor[r.status] || 'bg-slate-200 border-slate-300'}"
+                            title="Klik untuk ubah status kehadiran">
+                            <option value="Hadir" ${r.status === 'Hadir' ? 'selected' : ''}>Hadir</option>
+                            <option value="Sakit" ${r.status === 'Sakit' ? 'selected' : ''}>Sakit</option>
+                            <option value="Izin" ${r.status === 'Izin' ? 'selected' : ''}>Izin</option>
+                        </select>
                     </td>
                     <td class="py-3 px-3 text-center">
                         <button type="button" onclick="deleteRecord('${escapeHTML(r.id)}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition" title="Hapus">
@@ -844,6 +850,29 @@
                     </td>
                 </tr>
             `).join('');
+        }
+
+        async function updateAttendanceStatus(id, newStatus) {
+            const target = attendanceRecords.find(r => String(r.id) === String(id));
+            if (!target || target.status === newStatus) return;
+
+            const updatedRecord = { ...target, status: newStatus };
+            try {
+                // Hapus data lama lalu simpan ulang dengan status baru agar kompatibel dengan server.js
+                await fetch(`${API_BASE_URL}/attendance/${encodeURIComponent(id)}`, { method: 'DELETE' });
+                const res = await fetch(`${API_BASE_URL}/attendance`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(updatedRecord)
+                });
+                if (!res.ok) throw new Error('Gagal memperbarui status');
+
+                await syncFromVPS(false);
+                showToast(`Status ${target.nama} diubah menjadi ${newStatus}.`, 'success');
+            } catch (e) {
+                showToast('Gagal mengubah status di server VPS.', 'error');
+                renderTable();
+            }
         }
 
         async function deleteRecord(id) {
