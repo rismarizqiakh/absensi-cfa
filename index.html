@@ -519,6 +519,35 @@
                 return;
             }
 
+            const btn = document.getElementById('submitBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memeriksa Data...';
+
+            // Sinkronkan data terbaru dari server VPS sebelum cek duplikat
+            await syncFromVPS(false);
+
+            const todayDateStr = new Date().toLocaleDateString('id-ID');
+            const normalizedName = nama.toLowerCase().replace(/\s+/g, ' ');
+
+            // Cek apakah sudah ada absensi di hari yang sama dengan No HP ATAU Nama yang sama
+            const duplicateRecord = attendanceRecords.find(r => {
+                const recordDateStr = String(r.timestamp || '').split(',')[0].trim();
+                const isSameDay = recordDateStr === todayDateStr;
+                if (!isSameDay) return false;
+
+                const isSamePhone = normalizePhone(r.hp) === hp;
+                const isSameName = String(r.nama || '').trim().toLowerCase().replace(/\s+/g, ' ') === normalizedName;
+                return isSamePhone || isSameName;
+            });
+
+            if (duplicateRecord) {
+                const alasan = normalizePhone(duplicateRecord.hp) === hp ? `Nomor HP ${hp}` : `Nama "${nama}"`;
+                showToast(`Gagal! ${alasan} sudah absen hari ini (${duplicateRecord.status}).`, 'error');
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i><span>Simpan / Kirim Absensi</span>';
+                return;
+            }
+
             const usia = new Date().getFullYear() - tahunLahir;
             const now = new Date();
             const record = {
@@ -531,8 +560,6 @@
                 status
             };
 
-            const btn = document.getElementById('submitBtn');
-            btn.disabled = true;
             btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengirim ke Server...';
 
             try {
