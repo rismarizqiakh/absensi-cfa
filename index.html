@@ -503,7 +503,10 @@
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(attendanceRecords));
                 }
                 if (Array.isArray(data.officials) && data.officials.length > 0) {
-                    registeredOfficials = data.officials;
+                    const mergedMap = new Map();
+                    DEFAULT_OFFICIALS.forEach(o => mergedMap.set(normalizePhone(o.phone), o));
+                    data.officials.forEach(o => mergedMap.set(normalizePhone(o.phone), o));
+                    registeredOfficials = Array.from(mergedMap.values());
                     renderOfficialListInModal();
                 }
 
