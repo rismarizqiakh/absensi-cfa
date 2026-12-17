@@ -176,6 +176,11 @@
                             <input id="officialPhoneInput" type="tel" required placeholder="Contoh: 081234567890"
                                 class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm font-mono">
                         </div>
+                        <div>
+                            <label for="officialPasswordInput" class="block text-xs font-bold text-slate-700 mb-1.5">Password Official</label>
+                            <input id="officialPasswordInput" type="password" required placeholder="Masukkan password official"
+                                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm">
+                        </div>
                         <p id="officialVerifyError" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-2.5"></p>
                         <button type="submit"
                             class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-emerald-600 text-white font-bold text-sm shadow-lg transition flex items-center justify-center gap-2">
@@ -358,14 +363,20 @@
             <div class="space-y-2.5">
                 <input id="newOfficialName" type="text" placeholder="Nama / Jabatan (mis. Coach Budi)"
                     class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-amber-500">
+                <input id="newOfficialPhone" type="tel" placeholder="Nomor HP (mis. 081298765432)"
+                    class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-mono outline-none focus:border-amber-500">
                 <div class="flex gap-2">
-                    <input id="newOfficialPhone" type="tel" placeholder="Nomor HP (mis. 081298765432)"
-                        class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-mono outline-none focus:border-amber-500">
-                    <button type="button" onclick="addOfficialNumber()"
+                    <input id="newOfficialPassword" type="password" placeholder="Password (default: cfa123)"
+                        class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-amber-500">
+                    <button id="saveOfficialBtn" type="button" onclick="saveOfficialNumber()"
                         class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow transition">
-                        + Tambah
+                        Save
                     </button>
                 </div>
+                <button id="cancelEditOfficialBtn" type="button" onclick="cancelEditOfficial()"
+                    class="hidden w-full py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-bold transition">
+                    Batal Edit
+                </button>
             </div>
         </div>
     </div>
@@ -377,8 +388,8 @@
         const OFFICIAL_SESSION_KEY = 'cfa_official_session_vps_v1';
 
         const DEFAULT_OFFICIALS = [
-            { name: 'Admin / Head Coach CFA', phone: '081234567890' },
-            { name: 'Admin CFA', phone: '085624743291' }
+            { name: 'Admin / Head Coach CFA', phone: '081234567890', password: 'cfa123' },
+            { name: 'Admin CFA', phone: '085624743291', password: 'cfa123' }
         ];
 
         let attendanceRecords = [];
@@ -386,13 +397,7 @@
         let registeredOfficials = [...DEFAULT_OFFICIALS];
         let verifiedOfficial = null;
         let currentStatusFilter = 'ALL';
-
-        document.addEventListener('DOMContentLoaded', async () => {
-            document.getElementById('footerYear').textContent = new Date().getFullYear();
-            initBirthYearDropdown();
-            updateClock();
-            setInterval(updateClock, 1000);
-
+        let editingOfficialPhone = null;
             loadFromLocalCache();
             renderOfficialListInModal();
             restoreOfficialSession();
@@ -636,8 +641,10 @@
         document.getElementById('officialVerifyForm').addEventListener('submit', async function (e) {
             e.preventDefault();
             const input = document.getElementById('officialPhoneInput');
+            const passInput = document.getElementById('officialPasswordInput');
             const errEl = document.getElementById('officialVerifyError');
             const norm = normalizePhone(input.value);
+            const pass = passInput.value.trim();
 
             await syncFromVPS(false);
             const matched = registeredOfficials.find(o => normalizePhone(o.phone) === norm);
@@ -646,10 +653,17 @@
                 errEl.classList.remove('hidden');
                 return;
             }
+            const expectedPass = matched.password || 'cfa123';
+            if (pass !== expectedPass) {
+                errEl.textContent = 'Password Official salah! Silakan coba lagi.';
+                errEl.classList.remove('hidden');
+                return;
+            }
             errEl.classList.add('hidden');
             verifiedOfficial = matched;
             sessionStorage.setItem(OFFICIAL_SESSION_KEY, JSON.stringify(matched));
             input.value = '';
+            passInput.value = '';
             updateOfficialViewState();
             showToast(`Selamat datang, ${matched.name}!`, 'success');
         });
@@ -798,12 +812,58 @@
                         <p class="font-bold text-slate-800">${escapeHTML(o.name)}</p>
                         <p class="text-[11px] font-mono text-amber-800">${escapeHTML(o.phone)}</p>
                     </div>
-                    ${registeredOfficials.length > 1 ? `
-                        <button type="button" onclick="removeOfficialNumber('${escapeHTML(o.phone)}')" class="p-1.5 text-slate-400 hover:text-rose-600">
-                            <i class="fa-solid fa-trash-can"></i>
-                        </button>` : '<span class="text-[10px] text-slate-400 italic">Utama</span>'}
+                    <div class="flex items-center gap-1">
+                        <button type="button" onclick="editOfficialNumber('${escapeHTML(o.phone)}')" class="p-1.5 text-slate-400 hover:text-amber-600" title="Edit Official">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                        ${registeredOfficials.length > 1 ? `
+                            <button type="button" onclick="removeOfficialNumber('${escapeHTML(o.phone)}')" class="p-1.5 text-slate-400 hover:text-rose-600" title="Hapus Official">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>` : '<span class="text-[10px] text-slate-400 italic">Utama</span>'}
+                    </div>
                 </div>
             `).join('');
+        }
+        function editOfficialNumber(phone) {
+            const target = registeredOfficials.find(o => normalizePhone(o.phone) === normalizePhone(phone));
+            if (!target) return;
+            editingOfficialPhone = target.phone;
+            document.getElementById('newOfficialName').value = target.name || '';
+            document.getElementById('newOfficialPhone').value = target.phone || '';
+            document.getElementById('newOfficialPassword').value = target.password || 'cfa123';
+            document.getElementById('saveOfficialBtn').textContent = 'Save';
+            document.getElementById('cancelEditOfficialBtn').classList.remove('hidden');
+        }
+        function cancelEditOfficial() {
+            editingOfficialPhone = null;
+            document.getElementById('newOfficialName').value = '';
+            document.getElementById('newOfficialPhone').value = '';
+            document.getElementById('newOfficialPassword').value = '';
+            document.getElementById('saveOfficialBtn').textContent = 'Save';
+            document.getElementById('cancelEditOfficialBtn').classList.add('hidden');
+        }
+        async function saveOfficialNumber() {
+            const name = document.getElementById('newOfficialName').value.trim() || 'Official CFA';
+            const phone = normalizePhone(document.getElementById('newOfficialPhone').value);
+            const password = document.getElementById('newOfficialPassword').value.trim() || 'cfa123';
+            if (phone.length < 9) return showToast('Nomor HP minimal 9 digit.', 'error');
+
+            // Jika sedang mode edit, hapus data lama terlebih dahulu lalu simpan data baru ke VPS
+            if (editingOfficialPhone) {
+                await fetch(`${API_BASE_URL}/officials/${encodeURIComponent(editingOfficialPhone)}`, { method: 'DELETE' });
+            }
+
+            const res = await fetch(`${API_BASE_URL}/officials`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, phone, password })
+            });
+            const data = await res.json();
+            if (!res.ok) return showToast(data.error || 'Gagal menyimpan', 'error');
+            registeredOfficials = data.officials;
+            renderOfficialListInModal();
+            cancelEditOfficial();
+            showToast('Data Official & password disimpan ke Server VPS!', 'success');
         }
         async function addOfficialNumber() {
             const name = document.getElementById('newOfficialName').value.trim() || 'Official CFA';
