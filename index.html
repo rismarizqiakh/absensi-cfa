@@ -615,6 +615,21 @@
             const timestamp = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) +
                 ' pukul ' + now.toLocaleTimeString('id-ID', { hour12: false }) + ' WIB';
 
+            // Cegah double absen di hari yang sama berdasarkan Nomor HP atau Nama Lengkap
+            const normalizedHp = hp.replace(/\s+/g, '');
+            const normalizedNama = nama.toLowerCase().replace(/\s+/g, ' ');
+            const isDuplicate = attendanceRecords.some(r => {
+                if (r.dateKey !== dateKey) return false;
+                const recHp = String(r.hp || '').trim().replace(/\s+/g, '');
+                const recNama = String(r.nama || '').trim().toLowerCase().replace(/\s+/g, ' ');
+                return recHp === normalizedHp || recNama === normalizedNama;
+            });
+
+            if (isDuplicate) {
+                showToast(`Absensi ditolak! Nomor HP "${hp}" atau nama "${nama}" sudah absen hari ini.`, 'error');
+                return;
+            }
+
             const record = {
                 id: Date.now(),
                 hp, nama, tahunLahir,
