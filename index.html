@@ -15,10 +15,12 @@
     <style>
         body {
             font-family: 'Inter', sans-serif;
-            background:
-                radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.25), transparent 45%),
-                radial-gradient(circle at 80% 10%, rgba(245, 158, 11, 0.16), transparent 40%),
-                linear-gradient(135deg, #06281e 0%, #0b3b2c 50%, #041d16 100%);
+            background-color: #06281e;
+            background-image:
+                radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.28), transparent 45%),
+                radial-gradient(circle at 80% 10%, rgba(245, 158, 11, 0.18), transparent 40%),
+                linear-gradient(135deg, #041d16 0%, #073225 50%, #031510 100%);
+            background-attachment: fixed;
             min-height: 100vh;
         }
         .pitch-lines {
@@ -29,7 +31,7 @@
         }
     </style>
 </head>
-<body class="text-slate-800 antialiased pitch-lines">
+<body class="bg-[#041d16] text-slate-800 antialiased pitch-lines">
 
     <!-- Toast Notification -->
     <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
@@ -42,20 +44,20 @@
                     <i class="fa-solid fa-futbol text-white text-2xl"></i>
                 </div>
                 <div>
-                    <h1 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight">ABSENSI KEHADIRAN CFA</h1>
-                    <p class="text-xs sm:text-sm text-emerald-200/90 font-medium">Sistem Absensi Terpusat Real-Time (VPS)</p>
+                    <h1 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight drop-shadow">ABSENSI KEHADIRAN CFA</h1>
+                    <p class="text-xs sm:text-sm text-emerald-200 font-semibold">Sistem Absensi Terpusat Real-Time (VPS)</p>
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <div id="syncStatusBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-100 border border-amber-400/40 backdrop-blur-md">
+                <div id="syncStatusBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold bg-amber-900/90 text-amber-200 border border-amber-400/60 shadow-sm">
                     <span class="w-2 h-2 rounded-full bg-amber-400"></span>
                     <span>Menghubungkan ke Server...</span>
                 </div>
-                <div id="liveClock" class="px-3 py-1.5 rounded-full text-xs font-mono font-bold bg-white/10 text-white border border-white/15 backdrop-blur-md">
+                <div id="liveClock" class="px-3 py-1.5 rounded-full text-xs font-mono font-bold bg-emerald-950/90 text-white border border-emerald-400/40 shadow-sm">
                     --:--:--
                 </div>
                 <button type="button" onclick="openOfficialModal()" title="Kelola Nomor HP Official"
-                    class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 transition">
+                    class="p-2 rounded-xl bg-emerald-950/90 hover:bg-emerald-800 text-white border border-emerald-400/40 shadow-sm transition">
                     <i class="fa-solid fa-user-gear"></i>
                 </button>
             </div>
@@ -68,7 +70,7 @@
 
             <!-- Panel Kiri: Role Switcher + Form Anggota / Login Official -->
             <section class="lg:col-span-5 bg-white/95 backdrop-blur-xl rounded-3xl p-5 sm:p-6 shadow-2xl border border-white/40">
-                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Pilih Status Pengguna</p>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 mb-2">Pilih Status Pengguna</p>
                 <div class="grid grid-cols-2 gap-2 p-1.5 bg-slate-100 rounded-2xl mb-5">
                     <button id="roleTabAnggota" type="button" onclick="switchRole('anggota')"
                         class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md">
@@ -84,7 +86,7 @@
                 <div id="anggotaFormContainer">
                     <div class="mb-4">
                         <h2 class="text-lg font-extrabold text-slate-800">Isi Kehadiran Anggota</h2>
-                        <p class="text-xs text-slate-500">Data langsung terkirim ke server pusat VPS CFA.</p>
+                        <p class="text-xs text-slate-600 font-medium">Data langsung terkirim ke server pusat VPS CFA.</p>
                     </div>
 
                     <form id="attendanceForm" class="space-y-4">
@@ -224,12 +226,12 @@
                     <div class="flex items-center justify-between mb-4">
                         <div>
                             <h3 class="text-base sm:text-lg font-extrabold text-slate-800">Riwayat Absensi dari Perangkat Ini</h3>
-                            <p class="text-xs text-slate-500">Rekap keseluruhan anggota hanya bisa dibuka pada mode Official.</p>
+                            <p class="text-xs text-slate-600 font-medium">Rekap keseluruhan anggota hanya bisa dibuka pada mode Official.</p>
                         </div>
                         <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Tersimpan ke VPS</span>
                     </div>
                     <div id="personalHistoryList" class="space-y-2.5">
-                        <p class="text-xs text-slate-400 text-center py-6">Belum ada absensi dikirim dari perangkat ini.</p>
+                        <p class="text-xs text-slate-600 font-medium text-center py-6">Belum ada absensi dikirim dari perangkat ini.</p>
                     </div>
                 </div>
 
@@ -237,33 +239,33 @@
                 <div id="officialDashboardPanel" class="hidden space-y-4">
                     <!-- Kartu Statistik -->
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div class="bg-white/95 rounded-2xl p-4 shadow-lg border border-white/40">
-                            <p class="text-[11px] font-bold text-slate-400 uppercase flex items-center justify-between">Total <i class="fa-solid fa-users text-slate-400"></i></p>
-                            <p id="statTotal" class="text-2xl font-extrabold text-slate-800 mt-1">0</p>
+                        <div class="bg-white rounded-2xl p-4 shadow-md border-2 border-slate-200">
+                            <p class="text-[11px] font-extrabold text-slate-600 uppercase flex items-center justify-between">Total <i class="fa-solid fa-users text-emerald-700 text-sm"></i></p>
+                            <p id="statTotal" class="text-3xl font-black text-slate-900 mt-1">0</p>
                         </div>
-                        <div class="bg-emerald-950/80 text-white rounded-2xl p-4 shadow-lg border border-emerald-500/30">
-                            <p class="text-[11px] font-bold text-emerald-300 uppercase flex items-center justify-between">Hadir <i class="fa-solid fa-circle-check"></i></p>
-                            <p id="statHadir" class="text-2xl font-extrabold text-emerald-400 mt-1">0</p>
+                        <div class="bg-emerald-50 rounded-2xl p-4 shadow-md border-2 border-emerald-300">
+                            <p class="text-[11px] font-extrabold text-emerald-800 uppercase flex items-center justify-between">Hadir <i class="fa-solid fa-circle-check text-emerald-600 text-sm"></i></p>
+                            <p id="statHadir" class="text-3xl font-black text-emerald-700 mt-1">0</p>
                         </div>
-                        <div class="bg-amber-950/80 text-white rounded-2xl p-4 shadow-lg border border-amber-500/30">
-                            <p class="text-[11px] font-bold text-amber-300 uppercase flex items-center justify-between">Sakit <i class="fa-solid fa-briefcase-medical"></i></p>
-                            <p id="statSakit" class="text-2xl font-extrabold text-amber-400 mt-1">0</p>
+                        <div class="bg-amber-50 rounded-2xl p-4 shadow-md border-2 border-amber-300">
+                            <p class="text-[11px] font-extrabold text-amber-800 uppercase flex items-center justify-between">Sakit <i class="fa-solid fa-briefcase-medical text-amber-600 text-sm"></i></p>
+                            <p id="statSakit" class="text-3xl font-black text-amber-700 mt-1">0</p>
                         </div>
-                        <div class="bg-sky-950/80 text-white rounded-2xl p-4 shadow-lg border border-sky-500/30">
-                            <p class="text-[11px] font-bold text-sky-300 uppercase flex items-center justify-between">Izin <i class="fa-solid fa-envelope-open-text"></i></p>
-                            <p id="statIzin" class="text-2xl font-extrabold text-sky-400 mt-1">0</p>
+                        <div class="bg-sky-50 rounded-2xl p-4 shadow-md border-2 border-sky-300">
+                            <p class="text-[11px] font-extrabold text-sky-800 uppercase flex items-center justify-between">Izin <i class="fa-solid fa-envelope-open-text text-sky-600 text-sm"></i></p>
+                            <p id="statIzin" class="text-3xl font-black text-sky-700 mt-1">0</p>
                         </div>
                     </div>
 
                     <!-- Tabel Rekap -->
-                    <div class="bg-white/95 backdrop-blur-xl rounded-3xl p-5 sm:p-6 shadow-2xl border border-white/40">
+                    <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-200">
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
                             <div>
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 mb-1">
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300 mb-1.5">
                                     <i class="fa-solid fa-shield-halved"></i> Mode Official Aktif
                                 </span>
-                                <h3 class="text-lg font-extrabold text-slate-800">Daftar Kehadiran Seluruh Anggota</h3>
-                                <p class="text-xs text-slate-500">Data tersinkron otomatis dari server VPS setiap 15 detik</p>
+                                <h3 class="text-lg sm:text-xl font-black text-slate-900">Daftar Kehadiran Seluruh Anggota</h3>
+                                <p class="text-xs font-medium text-slate-600">Data tersinkron otomatis dari server VPS setiap 15 detik</p>
                             </div>
                             <div class="flex flex-wrap gap-2">
                                 <button type="button" onclick="syncFromVPS(true)"
@@ -305,20 +307,21 @@
                             </button>
                         </div>
 
-                        <div class="overflow-x-auto rounded-2xl border border-slate-200">
+                        <div class="overflow-x-auto rounded-2xl border-2 border-slate-200 bg-white">
                             <table class="w-full text-left border-collapse">
                                 <thead>
-                                    <tr class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 font-bold border-b border-slate-200">
-                                        <th class="py-3 px-3">No</th>
-                                        <th class="py-3 px-3">Anggota & HP</th>
-                                        <th class="py-3 px-3">Tahun Lahir / Usia</th>
-                                        <th class="py-3 px-3">Status</th>
-                                        <th class="py-3 px-3 text-center">Aksi</th>
+                                    <tr class="bg-slate-800 text-[11px] uppercase tracking-wider text-white font-extrabold border-b border-slate-700">
+                                        <th class="py-3.5 px-3">No</th>
+                                        <th class="py-3.5 px-3">Anggota & HP</th>
+                                        <th class="py-3.5 px-3">Waktu Absen (Tanggal & Jam)</th>
+                                        <th class="py-3.5 px-3">Tahun Lahir / Usia</th>
+                                        <th class="py-3.5 px-3">Status</th>
+                                        <th class="py-3.5 px-3 text-center">Aksi</th>
                                     </tr>
                                 </thead>
-                                <tbody id="attendanceTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm">
+                                <tbody id="attendanceTableBody" class="divide-y divide-slate-200 text-xs sm:text-sm bg-white">
                                     <tr>
-                                        <td colspan="5" class="text-center py-8 text-slate-400">Memuat data dari server VPS...</td>
+                                        <td colspan="6" class="text-center py-8 text-slate-600 font-semibold">Memuat data dari server VPS...</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -330,7 +333,7 @@
     </main>
 
     <!-- Footer -->
-    <footer class="text-center pb-6 px-4 text-xs text-emerald-200/70">
+    <footer class="text-center pb-6 px-4 text-xs text-amber-300 font-medium">
         &copy; <span id="footerYear"></span> ABSENSI KEHADIRAN CFA — Terintegrasi Server VPS Real-Time
     </footer>
 
@@ -512,10 +515,10 @@
             const badge = document.getElementById('syncStatusBadge');
             if (!badge) return;
             if (connected) {
-                badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-100 border border-emerald-400/40 backdrop-blur-md';
+                badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-950/90 text-emerald-200 border border-emerald-400/60 shadow-sm';
                 badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><span>Terhubung ke Server VPS (Live)</span>';
             } else {
-                badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-100 border border-amber-400/40 backdrop-blur-md';
+                badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold bg-amber-950/90 text-amber-200 border border-amber-400/60 shadow-sm';
                 badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>Menghubungkan ke Server...</span>';
             }
         }
@@ -564,17 +567,67 @@
 
             const usia = new Date().getFullYear() - tahunLahir;
             const now = new Date();
+            const fullTimestamp = now.toLocaleString('id-ID', {
+                weekday: 'long',
+                day: '2-digit',
+                month: 'long',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            }) + ' WIB';
             const record = {
                 id: Date.now().toString(),
-                timestamp: now.toLocaleString('id-ID'),
+                timestamp: fullTimestamp,
+                dateKey: todayDateStr,
                 hp,
                 nama,
                 tahunLahir,
                 usia,
                 status
             };
+            // Cek apakah sudah ada absensi di hari yang sama dengan No HP ATAU Nama yang sama
+            const duplicateRecord = attendanceRecords.find(r => {
+                const recordDateStr = r.dateKey || String(r.timestamp || '').split(',')[0].trim();
+                const isSameDay = recordDateStr === todayDateStr;
+                if (!isSameDay) return false;
 
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengirim ke Server...';
+                const isSamePhone = normalizePhone(r.hp) === hp;
+                const isSameName = String(r.nama || '').trim().toLowerCase().replace(/\s+/g, ' ') === normalizedName;
+                return isSamePhone || isSameName;
+            });
+
+            if (duplicateRecord) {
+                const alasan = normalizePhone(duplicateRecord.hp) === hp ? `Nomor HP ${hp}` : `Nama "${nama}"`;
+                showToast(`Gagal! ${alasan} sudah absen hari ini (${duplicateRecord.status}).`, 'error');
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i><span>Simpan / Kirim Absensi</span>';
+                return;
+            }
+
+            const usia = new Date().getFullYear() - tahunLahir;
+            const now = new Date();
+            const fullTimestamp = now.toLocaleString('id-ID', {
+                weekday: 'long',
+                day: '2-digit',
+                month: 'long',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            }) + ' WIB';
+            const record = {
+                id: Date.now().toString(),
+                timestamp: fullTimestamp,
+                dateKey: todayDateStr,
+                hp,
+                nama,
+                tahunLahir,
+                usia,
+                status
+            };
 
             try {
                 const res = await fetch(`${API_BASE_URL}/attendance`, {
@@ -750,7 +803,7 @@
 
             const tbody = document.getElementById('attendanceTableBody');
             if (!filtered.length) {
-                tbody.innerHTML = '<tr><td colspan="5" class="text-center py-8 text-slate-400">Belum ada data absensi yang sesuai.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-slate-400">Belum ada data absensi yang sesuai.</td></tr>';
                 return;
             }
 
@@ -765,7 +818,9 @@
                     <td class="py-3 px-3">
                         <p class="font-bold text-slate-800">${escapeHTML(r.nama)}</p>
                         <p class="text-[11px] text-slate-500 font-mono">${escapeHTML(r.hp)}</p>
-                        <p class="text-[10px] text-slate-400">${escapeHTML(r.timestamp)}</p>
+                    </td>
+                    <td class="py-3 px-3">
+                        <p class="text-[11px] font-semibold text-slate-700 whitespace-nowrap">${escapeHTML(r.timestamp)}</p>
                     </td>
                     <td class="py-3 px-3">
                         <p class="font-semibold text-slate-700">Tahun ${escapeHTML(r.tahunLahir)}</p>
