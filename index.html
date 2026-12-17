@@ -346,6 +346,26 @@
                             </table>
                         </div>
                     </div>
+
+                    <!-- Panel History Kegiatan Official (Hanya Khusus Admin 085624743291) -->
+                    <div id="adminHistoryPanel" class="hidden bg-white rounded-3xl p-5 sm:p-6 shadow-2xl border-2 border-amber-300">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+                            <div>
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-800 border border-rose-200 mb-1">
+                                    <i class="fa-solid fa-user-lock"></i> Khusus Admin 085624743291
+                                </span>
+                                <h3 class="text-base sm:text-lg font-black text-slate-900">History Kegiatan Official</h3>
+                                <p class="text-xs text-slate-600">Tercatat otomatis setiap ada perubahan status, hapus absen, atau reset data.</p>
+                            </div>
+                            <button type="button" onclick="clearActivityLogs()"
+                                class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 text-xs font-bold transition self-start sm:self-center">
+                                <i class="fa-solid fa-broom mr-1"></i> Bersihkan Log
+                            </button>
+                        </div>
+                        <div id="activityLogList" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+                            <p class="text-xs text-slate-400 text-center py-4">Belum ada aktivitas official yang tercatat.</p>
+                        </div>
+                    </div>
                 </div>
             </section>
         </div>
@@ -408,6 +428,8 @@
         const STORAGE_KEY = 'cfa_attendance_records_vps_v1';
         const PERSONAL_STORAGE_KEY = 'cfa_personal_attendance_vps_v1';
         const OFFICIAL_SESSION_KEY = 'cfa_official_session_vps_v1';
+        const ACTIVITY_LOG_KEY = 'cfa_activity_logs_admin_v1';
+        const SUPER_ADMIN_PHONE = '085624743291';
 
         const DEFAULT_OFFICIALS = [
             { name: 'Admin / Head Coach CFA', phone: '081234567890', password: 'cfa123' },
@@ -421,6 +443,7 @@
 
         let attendanceRecords = [];
         let personalRecords = [];
+        let activityLogs = [];
         let registeredOfficials = [...DEFAULT_OFFICIALS];
         let verifiedOfficial = null;
         let currentStatusFilter = 'ALL';
@@ -505,10 +528,90 @@
                 if (raw) attendanceRecords = JSON.parse(raw) || [];
                 const rawP = localStorage.getItem(PERSONAL_STORAGE_KEY);
                 if (rawP) personalRecords = JSON.parse(rawP) || [];
+                const rawL = localStorage.getItem(ACTIVITY_LOG_KEY);
+                if (rawL) activityLogs = JSON.parse(rawL) || [];
             } catch (e) {
                 attendanceRecords = [];
                 personalRecords = [];
+                activityLogs = [];
             }
+        }
+
+        function addActivityLog(action, detail) {
+            const actorName = verifiedOfficial?.name || 'Official CFA';
+            const actorPhone = verifiedOfficial?.phone || '-';
+            const timeStr = new Date().toLocaleString('id-ID', {
+                day: '2-digit', month: 'short', year: 'numeric',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+            }) + ' WIB';
+
+            activityLogs.unshift({
+                id: Date.now().toString(),
+                action,
+                detail,
+                actorName,
+                actorPhone,
+                time: timeStr
+            });
+            activityLogs = activityLogs.slice(0, 100);
+            localStorage.setItem(ACTIVITY_LOG_KEY, JSON.stringify(activityLogs));
+            renderActivityLogs();
+        }
+
+        function clearActivityLogs() {
+            activityLogs = [];
+            localStorage.removeItem(ACTIVITY_LOG_KEY);
+            renderActivityLogs();
+            showToast('History kegiatan berhasil dibersihkan.', 'info');
+        }
+
+        function renderActivityLogs() {
+            const panel = document.getElementById('adminHistoryPanel');
+            const list = document.getElementById('activityLogList');
+            if (!panel || !list) return;
+
+            const isSuperAdmin = verifiedOfficial && normalizePhone(verifiedOfficial.phone) === SUPER_ADMIN_PHONE;
+            if (!isSuperAdmin) {
+                panel.classList.add('hidden');
+                return;
+            }
+
+            panel.classList.remove('hidden');
+            if (!activityLogs.length) {
+                list.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">Belum ada aktivitas official yang tercatat.</p>';
+                return;
+            }
+
+            const badgeStyles = {
+                'UBAH STATUS': 'bg-amber-100 text-amber-800 border-amber-200',
+                'HAPUS ABSEN': 'bg-rose-100 text-rose-800 border-rose-200',
+                'RESET DATA': 'bg-red-100 text-red-900 border-red-300'
+            };
+
+            list.innerHTML = activityLogs.map(log => `
+                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2 mb-1">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${badgeStyles[log.action] || 'bg-slate-200 text-slate-700'}">${escapeHTML(log.action)}</span>
+                            <span class="font-bold text-slate-800">${escapeHTML(log.actorName)}</span>
+                            <span class="text-[11px] font-mono text-slate-500">(${escapeHTML(log.actorPhone)})</span>
+                        </div>
+                        <p class="text-slate-700 font-medium">${escapeHTML(log.detail)}</p>
+                    </div>
+                    <span class="text-[10px] font-mono text-slate-400 whitespace-nowrap">${escapeHTML(log.time)}</span>
+                </div>
+            `).join('');
+        }
+
+        function clearActivityLogs() {
+            if (!isSuperAdmin()) return;
+            activityLogs = [];
+            try {
+                localStorage.removeItem(ACTIVITY_LOG_KEY);
+            } catch (e) {}
+            renderActivityLogs();
+            showToast('Log riwayat kegiatan berhasil dibersihkan.', 'info');
+        }
         }
 
         async function syncFromVPS(showNotif = false) {
@@ -740,11 +843,13 @@
                 panelA.classList.add('hidden');
                 panelO.classList.remove('hidden');
                 renderTable();
+                renderActivityLogs();
             } else {
                 form.classList.remove('hidden');
                 active.classList.add('hidden');
                 panelA.classList.remove('hidden');
                 panelO.classList.add('hidden');
+                renderActivityLogs();
             }
         }
 
@@ -859,6 +964,7 @@
             const target = attendanceRecords.find(r => String(r.id) === String(id));
             if (!target || target.status === newStatus) return;
 
+            const oldStatus = target.status;
             const editorName = verifiedOfficial?.name || 'Official CFA';
             const editedAt = new Date().toLocaleString('id-ID', {
                 day: '2-digit',
@@ -884,6 +990,7 @@
                 });
                 if (!res.ok) throw new Error('Gagal memperbarui status');
 
+                addActivityLog('UBAH STATUS', `Mengubah status ${target.nama} (${target.hp}) dari ${oldStatus} menjadi ${newStatus}.`);
                 await syncFromVPS(false);
                 showToast(`Status ${target.nama} diubah menjadi ${newStatus} oleh ${editorName}.`, 'success');
             } catch (e) {
@@ -893,8 +1000,14 @@
         }
 
         async function deleteRecord(id) {
+            const target = attendanceRecords.find(r => String(r.id) === String(id));
             try {
                 await fetch(`${API_BASE_URL}/attendance/${encodeURIComponent(id)}`, { method: 'DELETE' });
+                if (target) {
+                    addActivityLog('HAPUS ABSEN', `Menghapus data absensi ${target.nama} (${target.hp}) - Status sebelumnya: ${target.status}.`);
+                } else {
+                    addActivityLog('HAPUS ABSEN', `Menghapus 1 data absensi (ID: ${id}).`);
+                }
                 await syncFromVPS(false);
                 showToast('1 data absensi dihapus dari server.', 'info');
             } catch (e) {
@@ -903,8 +1016,10 @@
         }
 
         async function confirmResetAll() {
+            const totalBefore = attendanceRecords.length;
             try {
                 await fetch(`${API_BASE_URL}/attendance`, { method: 'DELETE' });
+                addActivityLog('RESET DATA', `Mereset seluruh data absensi di server (${totalBefore} data terhapus).`);
                 await syncFromVPS(false);
                 showToast('Seluruh data absensi di server telah direset.', 'info');
             } catch (e) {
