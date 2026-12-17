@@ -15,23 +15,23 @@
     <style>
         body {
             font-family: 'Inter', sans-serif;
-            background-color: #0b4a33;
+            background-color: #041d16;
             background-image:
-                radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.25), transparent 50%),
-                radial-gradient(circle at 80% 10%, rgba(251, 191, 36, 0.14), transparent 45%),
-                linear-gradient(135deg, #063324 0%, #0d543a 50%, #072f21 100%);
+                radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.18), transparent 45%),
+                radial-gradient(circle at 80% 10%, rgba(251, 191, 36, 0.10), transparent 40%),
+                linear-gradient(135deg, #031510 0%, #06281e 50%, #041d16 100%);
             background-attachment: fixed;
             min-height: 100vh;
         }
         .pitch-lines {
             background-image:
-                linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px),
-                linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px);
-            background-size: 56px 56px;
+                linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 48px 48px;
         }
     </style>
 </head>
-<body class="bg-[#0b4a33] text-slate-800 antialiased pitch-lines">
+<body class="bg-[#041d16] text-slate-800 antialiased pitch-lines">
 
     <!-- Toast Notification -->
     <div id="toastContainer" class="fixed top-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
@@ -45,7 +45,7 @@
                 </div>
                 <div>
                     <h1 class="text-xl sm:text-2xl font-black text-white tracking-tight drop-shadow-md">ABSENSI KEHADIRAN CFA</h1>
-                    <p class="text-xs sm:text-sm text-green-50 font-bold drop-shadow-sm">Sistem Absensi Terpusat Real-Time (VPS)</p>
+                    <p class="text-xs sm:text-sm text-emerald-300 font-bold drop-shadow-sm">Sistem Absensi Terpusat Real-Time (VPS)</p>
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -334,7 +334,7 @@
                                         <th class="py-3.5 px-3">Anggota & HP</th>
                                         <th class="py-3.5 px-3">Waktu Absen (Tanggal & Jam)</th>
                                         <th class="py-3.5 px-3">Tahun Lahir / Usia</th>
-                                        <th class="py-3.5 px-3">Status</th>
+                                        <th class="py-3.5 px-3">Status & Riwayat Ubah</th>
                                         <th class="py-3.5 px-3 text-center">Aksi</th>
                                     </tr>
                                 </thead>
@@ -352,7 +352,7 @@
     </main>
 
     <!-- Footer -->
-    <footer class="text-center pb-6 px-4 text-xs text-white font-bold drop-shadow-sm">
+    <footer class="text-center pb-6 px-4 text-xs text-emerald-200/80 font-semibold drop-shadow-sm">
         &copy; <span id="footerYear"></span> ABSENSI KEHADIRAN CFA — Terintegrasi Server VPS Real-Time
     </footer>
 
@@ -567,13 +567,11 @@
             btn.disabled = true;
             btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memeriksa Data...';
 
-            // Sinkronkan data terbaru dari server VPS sebelum cek duplikat
             await syncFromVPS(false);
 
             const todayDateStr = new Date().toLocaleDateString('id-ID');
             const normalizedName = nama.toLowerCase().replace(/\s+/g, ' ');
 
-            // Cek apakah sudah ada absensi di hari yang sama dengan No HP ATAU Nama yang sama
             const duplicateRecord = attendanceRecords.find(r => {
                 const recordDateStr = r.dateKey || String(r.timestamp || '').split(',')[0].trim();
                 const isSameDay = recordDateStr === todayDateStr;
@@ -842,6 +840,11 @@
                             <option value="Sakit" ${r.status === 'Sakit' ? 'selected' : ''}>Sakit</option>
                             <option value="Izin" ${r.status === 'Izin' ? 'selected' : ''}>Izin</option>
                         </select>
+                        ${r.editedBy ? `
+                            <p class="mt-1 text-[10px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-1.5 py-0.5 inline-flex items-center gap-1" title="Diubah pada ${escapeHTML(r.editedAt || '')}">
+                                <i class="fa-solid fa-pen text-[8px]"></i> ${escapeHTML(r.editedBy)}
+                            </p>
+                        ` : ''}
                     </td>
                     <td class="py-3 px-3 text-center">
                         <button type="button" onclick="deleteRecord('${escapeHTML(r.id)}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition" title="Hapus">
@@ -856,9 +859,23 @@
             const target = attendanceRecords.find(r => String(r.id) === String(id));
             if (!target || target.status === newStatus) return;
 
-            const updatedRecord = { ...target, status: newStatus };
+            const editorName = verifiedOfficial?.name || 'Official CFA';
+            const editedAt = new Date().toLocaleString('id-ID', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false
+            }) + ' WIB';
+
+            const updatedRecord = {
+                ...target,
+                status: newStatus,
+                editedBy: editorName,
+                editedAt
+            };
             try {
-                // Hapus data lama lalu simpan ulang dengan status baru agar kompatibel dengan server.js
                 await fetch(`${API_BASE_URL}/attendance/${encodeURIComponent(id)}`, { method: 'DELETE' });
                 const res = await fetch(`${API_BASE_URL}/attendance`, {
                     method: 'POST',
@@ -868,7 +885,7 @@
                 if (!res.ok) throw new Error('Gagal memperbarui status');
 
                 await syncFromVPS(false);
-                showToast(`Status ${target.nama} diubah menjadi ${newStatus}.`, 'success');
+                showToast(`Status ${target.nama} diubah menjadi ${newStatus} oleh ${editorName}.`, 'success');
             } catch (e) {
                 showToast('Gagal mengubah status di server VPS.', 'error');
                 renderTable();
@@ -949,7 +966,6 @@
             const password = document.getElementById('newOfficialPassword').value.trim() || 'cfa123';
             if (phone.length < 9) return showToast('Nomor HP minimal 9 digit.', 'error');
 
-            // Jika sedang mode edit, hapus data lama terlebih dahulu lalu simpan data baru ke VPS
             if (editingOfficialPhone) {
                 await fetch(`${API_BASE_URL}/officials/${encodeURIComponent(editingOfficialPhone)}`, { method: 'DELETE' });
             }
@@ -995,9 +1011,9 @@
 
         function downloadCSV() {
             if (!attendanceRecords.length) return showToast('Tidak ada data untuk diunduh.', 'error');
-            const header = ['No', 'Waktu', 'Nomor HP', 'Nama Anggota', 'Tahun Lahir', 'Usia', 'Status'];
+            const header = ['No', 'Waktu', 'Nomor HP', 'Nama Anggota', 'Tahun Lahir', 'Usia', 'Status', 'Diubah Oleh', 'Waktu Ubah'];
             const rows = attendanceRecords.map((r, i) => [
-                i + 1, `"${r.timestamp}"`, `'${r.hp}`, `"${r.nama}"`, r.tahunLahir, r.usia, r.status
+                i + 1, `"${r.timestamp}"`, `'${r.hp}`, `"${r.nama}"`, r.tahunLahir, r.usia, r.status, `"${r.editedBy || '-'}"`, `"${r.editedAt || '-'}"`
             ].join(','));
             const blob = new Blob([header.join(',') + '\n' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
             const a = document.createElement('a');
@@ -1015,7 +1031,9 @@
                 'Nama Anggota': r.nama,
                 'Tahun Lahir': r.tahunLahir,
                 Usia: r.usia,
-                Status: r.status
+                Status: r.status,
+                'Diubah Oleh': r.editedBy || '-',
+                'Waktu Ubah': r.editedAt || '-'
             }));
             const ws = XLSX.utils.json_to_sheet(wsData);
             const wb = XLSX.utils.book_new();
