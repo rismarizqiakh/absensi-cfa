@@ -458,6 +458,8 @@
         let currentStatusFilter = 'ALL';
         let currentDateFilterMode = 'all';
         let editingOfficialPhone = null;
+        let isSyncing = false;
+        let recentlyDeletedIds = new Set();
 
         document.addEventListener('DOMContentLoaded', async () => {
             const yearEl = document.getElementById('footerYear');
@@ -519,15 +521,18 @@
         }
 
         async function loadDataFromServer(showNotice = false) {
+            if (isSyncing && !showNotice) return;
             const badge = document.getElementById('serverStatusBadge');
             try {
                 const res = await fetch('/api/data', { cache: 'no-store' });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 const data = await res.json();
                 // Kompatibel dengan server.js (records) maupun versi baru (attendance)
-                attendanceRecords = Array.isArray(data.records)
+                const serverRecords = Array.isArray(data.records)
                     ? data.records
                     : (Array.isArray(data.attendance) ? data.attendance : []);
+                // Saring ID yang baru saja dihapus agar tidak muncul lagi saat auto-refresh
+                attendanceRecords = serverRecords.filter(r => !recentlyDeletedIds.has(String(r.id)));
                 registeredOfficials = mergeOfficials(data.officials);
                 activityLogs = Array.isArray(data.logs) ? data.logs : [];
                 if (badge) {
@@ -553,6 +558,7 @@
         }
 
         async function syncToServer() {
+            isSyncing = true;
             localStorage.setItem('cfa_attendance', JSON.stringify(attendanceRecords));
             localStorage.setItem('cfa_officials', JSON.stringify(registeredOfficials));
             localStorage.setItem('cfa_logs', JSON.stringify(activityLogs));
@@ -568,6 +574,7 @@
                     })
                 });
             } catch (_) {}
+            setTimeout(() => { isSyncing = false; }, 1500);
         }
 
         function addActivityLog(action, detail) {
@@ -875,20 +882,34 @@
 
         function confirmDeleteRecord(id, nama) {
             openConfirmModal('Hapus Data Absensi', `Yakin ingin menghapus data absensi atas nama "${nama}"?`, async () => {
-                attendanceRecords = attendanceRecords.filter(r => String(r.id) !== String(id));
+                isSyncing = true;
+                const strId = String(id);
+                recentlyDeletedIds.add(strId);
+                attendanceRecords = attendanceRecords.filter(r => String(r.id) !== strId);
                 addActivityLog('HAPUS DATA', `Menghapus absensi: ${nama}`);
-                await syncToServer();
                 renderTable();
                 renderAdminHistory();
+                try {
+                    const delRes = await fetch(`/api/attendance/${encodeURIComponent(strId)}`, { method: 'DELETE' });
+                    if (!delRes.ok) throw new Error('Gagal hapus di server');
+                } catch (_) {
+                    showToast(`Gagal menghapus ${nama} di server, coba lagi.`, 'error');
+                }
+                await syncToServer();
+                setTimeout(() => recentlyDeletedIds.delete(strId), 30000);
                 showToast(`Data ${nama} telah dihapus.`);
             });
         }
 
         function confirmResetAll() {
             openConfirmModal('Reset Semua Data', 'Semua data absensi akan dihapus permanen. Pastikan Anda sudah download cadangan Excel/CSV.', async () => {
+                isSyncing = true;
                 const count = attendanceRecords.length;
                 attendanceRecords = [];
                 addActivityLog('RESET SEMUA', `Mereset ${count} data absensi`);
+                try {
+                    await fetch('/api/attendance', { method: 'DELETE' });
+                } catch (_) {}
                 await syncToServer();
                 renderTable();
                 renderAdminHistory();
