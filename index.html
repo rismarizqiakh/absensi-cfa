@@ -953,22 +953,6 @@
             }
         }
 
-        function confirmResetAll() {
-            openConfirmModal('Reset Semua Data', 'Semua data absensi akan dihapus permanen. Pastikan Anda sudah download cadangan Excel/CSV.', async () => {
-                isSyncing = true;
-                const count = attendanceRecords.length;
-                attendanceRecords = [];
-                addActivityLog('RESET SEMUA', `Mereset ${count} data absensi`);
-                try {
-                    await fetch('/api/attendance', { method: 'DELETE' });
-                } catch (_) {}
-                await syncToServer();
-                renderTable();
-                renderAdminHistory();
-                showToast('Seluruh data absensi telah direset.');
-            });
-        }
-
         function openConfirmModal(title, text, onYes) {
             document.getElementById('confirmModalTitle').textContent = title;
             document.getElementById('confirmModalText').textContent = text;
