@@ -573,8 +573,7 @@
             } catch (_) {}
             setTimeout(() => { isSyncing = false; }, 1500);
         }
-
-        function addActivityLog(action, detail) {
+        function addActivityLog(action, detail, extra = {}) {
             if (!verifiedOfficial) return;
             activityLogs.unshift({
                 id: Date.now() + Math.floor(Math.random() * 1000),
@@ -582,7 +581,8 @@
                 actorName: verifiedOfficial.name,
                 actorPhone: verifiedOfficial.phone,
                 action,
-                detail
+                detail,
+                ...extra
             });
             if (activityLogs.length > 100) activityLogs.pop();
         }
@@ -881,8 +881,12 @@
             openConfirmModal('Hapus Data Absensi', `Yakin ingin menghapus data absensi atas nama "${nama}"?`, async () => {
                 isSyncing = true;
                 const strId = String(id);
+                const deletedItem = attendanceRecords.find(r => String(r.id) === strId);
                 attendanceRecords = attendanceRecords.filter(r => String(r.id) !== strId);
-                addActivityLog('HAPUS DATA', `Menghapus absensi: ${nama}`);
+                addActivityLog('HAPUS DATA', `Menghapus absensi: ${nama}`, {
+                    deletedRecord: deletedItem ? { ...deletedItem } : null,
+                    restored: false
+                });
                 renderTable();
                 renderAdminHistory();
                 try {
@@ -891,6 +895,62 @@
                 await syncToServer();
                 showToast(`Data ${nama} telah dihapus.`);
             });
+        }
+
+        function confirmResetAll() {
+            openConfirmModal('Reset Semua Data', 'Semua data absensi akan dihapus permanen. Pastikan Anda sudah download cadangan Excel/CSV.', async () => {
+                isSyncing = true;
+                const backupRecords = attendanceRecords.map(r => ({ ...r }));
+                const count = backupRecords.length;
+                attendanceRecords = [];
+                addActivityLog('RESET SEMUA', `Mereset ${count} data absensi`, {
+                    deletedRecords: backupRecords,
+                    restored: false
+                });
+                try {
+                    await fetch('/api/attendance', { method: 'DELETE' });
+                } catch (_) {}
+                await syncToServer();
+                renderTable();
+                renderAdminHistory();
+                showToast('Seluruh data absensi telah direset.');
+            });
+        }
+
+        async function restoreDeletedFromLog(logId) {
+            const log = activityLogs.find(l => String(l.id) === String(logId));
+            if (!log || log.restored) return;
+
+            isSyncing = true;
+            if (log.deletedRecord) {
+                const rec = { ...log.deletedRecord };
+                if (!attendanceRecords.some(r => String(r.id) === String(rec.id))) {
+                    attendanceRecords.unshift(rec);
+                }
+                log.restored = true;
+                addActivityLog('RESTORE DATA', `Mengembalikan absensi: ${rec.nama}`);
+                try {
+                    await fetch('/api/attendance', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(rec)
+                    });
+                } catch (_) {}
+                await syncToServer();
+                renderTable();
+                renderAdminHistory();
+                showToast(`Data "${rec.nama}" berhasil dikembalikan (Restore)!`);
+            } else if (Array.isArray(log.deletedRecords) && log.deletedRecords.length) {
+                const existingIds = new Set(attendanceRecords.map(r => String(r.id)));
+                const toRestore = log.deletedRecords.filter(r => !existingIds.has(String(r.id)));
+                attendanceRecords = [...toRestore, ...attendanceRecords];
+                log.restored = true;
+                addActivityLog('RESTORE DATA', `Mengembalikan ${toRestore.length} data hasil reset`);
+                await syncToServer();
+                renderTable();
+                renderAdminHistory();
+                showToast(`${toRestore.length} data berhasil dikembalikan (Restore)!`);
+            }
         }
 
         function confirmResetAll() {
@@ -941,9 +1001,18 @@
                 return;
             }
             list.innerHTML = activityLogs.map(log => {
+                const canRestore = Boolean(log.deletedRecord || (Array.isArray(log.deletedRecords) && log.deletedRecords.length > 0));
                 const actionBadgeClass = log.action === 'HAPUS DATA' || log.action === 'RESET SEMUA'
                     ? 'bg-rose-100 text-rose-700'
-                    : 'bg-amber-100 text-amber-800';
+                    : log.action === 'RESTORE DATA'
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : 'bg-amber-100 text-amber-800';
+                const restoreBtn = canRestore
+                    ? (log.restored
+                        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold"><i class="fa-solid fa-check"></i> Dipulihkan</span>`
+                        : `<button type="button" onclick="restoreDeletedFromLog('${log.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shadow-sm transition"><i class="fa-solid fa-rotate-left"></i> Restore</button>`)
+                    : '';
+
                 return `
                     <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-2 text-xs">
                         <div class="min-w-0">
@@ -954,7 +1023,10 @@
                             </div>
                             <p class="text-slate-600 mt-1">${log.detail}</p>
                         </div>
-                        <span class="text-[10px] text-slate-400 shrink-0">${log.time}</span>
+                        <div class="flex flex-col items-end gap-1.5 shrink-0">
+                            <span class="text-[10px] text-slate-400">${log.time}</span>
+                            ${restoreBtn}
+                        </div>
                     </div>
                 `;
             }).join('');
